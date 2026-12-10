@@ -1,0 +1,122 @@
+"use strict";
+
+const memberStatus = document.querySelector("#member-status");
+const memberDues = document.querySelector("#member-dues");
+const memberEvents = document.querySelector("#member-events");
+
+async function memberApi(path, options) {
+  const response = await fetch(path, { credentials: "same-origin", ...options });
+  const result = response.status === 204 ? {} : await response.json();
+  if (!response.ok) throw new Error(result.error || "La demande n’a pas abouti.");
+  return result;
+}
+
+function xof(amount) {
+  return `${new Intl.NumberFormat("fr-FR").format(amount)} XOF`;
+}
+
+function cell(row, value) {
+  const item = document.createElement("td");
+  item.textContent = value;
+  row.append(item);
+}
+
+function renderMemberDues(dues) {
+  memberDues.replaceChildren();
+  if (!dues.length) {
+    const row = document.createElement("tr");
+    const item = document.createElement("td");
+    item.colSpan = 5;
+    item.textContent = "Aucune cotisation enregistrée pour le moment.";
+    row.append(item);
+    memberDues.append(row);
+    return;
+  }
+  dues.forEach((due) => {
+    const row = document.createElement("tr");
+    cell(row, due.period);
+    cell(row, xof(due.amountXof));
+    cell(row, xof(due.paidXof));
+    cell(row, new Intl.DateTimeFormat("fr-FR", { timeZone: "Africa/Dakar" }).format(new Date(`${due.dueDate}T00:00:00Z`)));
+    cell(row, due.status);
+    memberDues.append(row);
+  });
+}
+
+function renderMemberEvent(event) {
+  const article = document.createElement("article");
+  article.className = "published-event";
+  const title = document.createElement("h2");
+  title.textContent = event.title;
+  const description = document.createElement("p");
+  const date = new Date(`${event.startsAt.replace(" ", "T")}Z`);
+  description.textContent = `${new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeStyle: "short", timeZone: "Africa/Dakar" }).format(date)} · ${event.location}`;
+  article.append(title, description);
+  return article;
+}
+
+function renderMemberCommissions(commissions) {
+  memberCommissions.replaceChildren();
+  if (!commissions.length) {
+    memberCommissions.textContent = "Aucune commission ne vous est actuellement attribuée.";
+    return;
+  }
+  commissions.forEach((commission) => {
+    const article = document.createElement("article");
+    article.className = "member-commission-card";
+    const title = document.createElement("h3");
+    title.textContent = commission.name;
+    const description = document.createElement("p");
+    description.textContent = commission.description || "Aucune description n’a été renseignée.";
+    article.append(title, description);
+    memberCommissions.append(article);
+  });
+}
+
+const memberCommissions = document.querySelector("#member-commissions");
+
+async function loadMember() {
+  try {
+    const { user } = await memberApi("/api/auth/me");
+    if (user.role !== "member") {
+      window.location.assign(user.role === "admin" ? "admin.html" : "connexion.html");
+      return;
+    }
+    document.querySelector("#member-email").textContent = user.email;
+    const [{ member, dues }, { events }, { commissions }] = await Promise.all([
+      memberApi("/api/member/summary"),
+      memberApi("/api/events"),
+      memberApi("/api/member/commissions")
+    ]);
+    document.querySelector("#member-name").textContent = `${member.firstName} ${member.lastName}`;
+    document.querySelector("#member-phone").textContent = member.phone || "—";
+    document.querySelector("#member-state").textContent = member.status === "active" ? "Actif" : "Inactif";
+    renderMemberDues(dues);
+    renderMemberCommissions(commissions);
+    memberEvents.replaceChildren(...events.map(renderMemberEvent));
+    if (!events.length) memberEvents.textContent = "Aucun événement publié pour le moment.";
+    const requestedSection = window.location.hash.slice(1);
+    if (requestedSection) document.getElementById(requestedSection)?.scrollIntoView();
+  } catch (error) {
+    if (error.message.includes("connecter")) {
+      window.location.assign("connexion.html");
+      return;
+    }
+    memberStatus.hidden = false;
+    memberStatus.classList.add("is-error");
+    memberStatus.textContent = error.message;
+  }
+}
+
+document.querySelector("#logout-button").addEventListener("click", async () => {
+  try {
+    await memberApi("/api/auth/logout", { method: "POST" });
+    window.location.assign("connexion.html");
+  } catch (error) {
+    memberStatus.hidden = false;
+    memberStatus.classList.add("is-error");
+    memberStatus.textContent = error.message;
+  }
+});
+
+loadMember();

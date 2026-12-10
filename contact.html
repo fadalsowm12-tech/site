@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#4b241a">
+  <meta name="description" content="Contacter la Dahira Massalikoul Jinane de Touba Daroukhane."><title>Contact — Dahira Massalikoul Jinane</title>
+  <link rel="icon" href="images/897ee588-77d5-42c0-b411-1458416c65ea.png"><link rel="stylesheet" href="styles.css"><script src="script.js" defer></script><script src="quick-actions.js" defer></script><script src="contact.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#contenu">Aller au contenu</a>
+<header class="site-header"><div class="shell header-inner">
+  <a class="brand" href="index.html"><img src="images/897ee588-77d5-42c0-b411-1458416c65ea.png" alt="" width="56" height="56"><span class="brand-copy"><strong>Massalikoul Jinane</strong><span>Touba Daroukhane</span></span></a>
+  <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="navigation"><span class="menu-toggle-label">Menu</span><span class="menu-icon" aria-hidden="true"><span></span><span></span></span></button>
+  <nav class="navigation" id="navigation" aria-label="Navigation principale"><a href="index.html">Accueil</a><a href="a-propos.html">Notre identité</a><a href="activites.html">Nos activités</a><a href="actualites.html">Actualités</a><a href="agenda.html">Événements</a><a href="galerie.html">Galerie</a><a class="active" href="contact.html" aria-current="page">Contact</a><a href="connexion.html">Connexion</a><a class="nav-cta" href="adhesion.html">Nous rejoindre <span aria-hidden="true">↗</span></a></nav>
+</div></header>
+<main id="contenu" class="contact-page shell">
+  <div class="contact-intro">
+    <p class="eyebrow">Nous écrire</p>
+    <h1>Contact</h1>
+    <p class="contact-lead">Une question sur l’adhésion, les activités ou la vie de la Dahira ? Écrivez directement au bureau.</p>
+    <aside class="contact-info" aria-label="Informations de contact">
+      <article class="contact-card"><span>Accueil & bureau</span><h3>Dahira Massalikoul Jinane</h3><p>Votre message sera transmis aux responsables et consultable depuis l’administration.</p></article>
+      <article class="contact-card"><span>Rencontres</span><h3>Touba Daroukhane</h3><p>Les horaires des rencontres seront publiés dans l’agenda dès leur confirmation.</p></article>
+      <article class="contact-card whatsapp-pending"><span>WhatsApp</span><h3>Lien disponible prochainement</h3><p>Le numéro officiel sera ajouté après validation par les responsables.</p></article>
+    </aside>
+  </div>
+  <section class="contact-form-panel reveal" aria-labelledby="contact-form-title">
+      <p class="eyebrow">Entrer en contact</p>
+      <h2 id="contact-form-title">Écrivez-nous.</h2>
+      <p class="form-intro">Votre message sera transmis aux responsables et consultable depuis l’administration.</p>
+      <form class="platform-form" id="contact-form" method="post" action="/api/contact">
+        <div class="form-row">
+          <label for="contact-name">Nom<input id="contact-name" name="name" autocomplete="name" maxlength="120" required></label>
+          <label for="contact-email">E-mail<input id="contact-email" name="email" type="email" autocomplete="email" maxlength="254" required></label>
+        </div>
+        <label for="contact-phone">Téléphone (facultatif)<input id="contact-phone" name="phone" type="tel" autocomplete="tel" maxlength="40"></label>
+        <label for="contact-subject">Sujet<input id="contact-subject" name="subject" maxlength="160" required></label>
+        <label for="contact-message">Message<textarea id="contact-message" name="message" minlength="10" maxlength="5000" required></textarea></label>
+        <button class="button button-primary" type="submit">Envoyer le message <span aria-hidden="true">↗</span></button>
+        <p class="form-status" id="contact-status" role="status" hidden></p>
+      </form>
+      <noscript><p class="notice">Le message sera envoyé lors de la soumission classique du formulaire.</p></noscript>
+  </section>
+</main>
+<footer class="site-footer"><div class="shell footer-inner"><a class="brand footer-brand" href="index.html"><img src="images/897ee588-77d5-42c0-b411-1458416c65ea.png" alt="" width="44" height="44"><span class="brand-copy"><strong>Massalikoul Jinane</strong><span>Touba Daroukhane</span></span></a><nav class="footer-nav" aria-label="Navigation de pied de page"><a href="a-propos.html">Notre identité</a><a href="activites.html">Activités</a><a href="actualites.html">Actualités</a><a href="agenda.html">Événements</a><a href="galerie.html">Galerie</a><a href="contact.html">Contact</a><a href="connexion.html">Connexion</a></nav></div><div class="shell footer-bottom"><span>© <span data-year></span> Dahira Massalikoul Jinane</span><span>Foi · Savoir · Fraternité</span></div></footer>
+</body>
+</html>

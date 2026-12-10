@@ -1,0 +1,589 @@
+"use strict";
+
+const adminStatus = document.querySelector("#admin-status");
+const eventForm = document.querySelector("#event-form");
+const newsForm = document.querySelector("#news-form");
+const memberForm = document.querySelector("#member-form");
+const commissionForm = document.querySelector("#commission-form");
+const dueForm = document.querySelector("#due-form");
+const paymentForm = document.querySelector("#payment-form");
+
+const state = { members: [], commissions: [], dues: [], events: [], articles: [], applications: [] };
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
+  })[character]);
+}
+
+function resetMemberForm() {
+  memberForm.reset();
+  setFormValue(memberForm, "id", "");
+  document.querySelector("#member-form-title").textContent = "Ajouter un membre";
+  document.querySelector("#member-submit").textContent = "Créer et inviter";
+  document.querySelector("#member-status-field").hidden = true;
+  document.querySelector("#member-cancel").hidden = true;
+}
+
+function showStatus(element, message, isError) {
+  element.hidden = false;
+  element.textContent = message;
+  element.classList.toggle("is-error", isError);
+}
+
+function showAdminMessage(message, isError) {
+  showStatus(adminStatus, message, isError);
+}
+
+async function api(path, options) {
+  const response = await fetch(`/api${path}`, {
+    credentials: "same-origin",
+    ...options,
+    headers: {
+      Accept: "application/json",
+      ...(options && options.body ? { "Content-Type": "application/json" } : {}),
+      ...(options && options.headers ? options.headers : {})
+    }
+  });
+  const result = response.status === 204 ? {} : await response.json();
+  if (!response.ok) throw new Error(result.error || "La demande n’a pas abouti.");
+  return result;
+}
+
+function jsonOptions(method, body) {
+  return { method, body: JSON.stringify(body) };
+}
+
+function xof(amount) {
+  return `${new Intl.NumberFormat("fr-FR").format(Number(amount) || 0)} XOF`;
+}
+
+function formatDate(value, options) {
+  if (!value) return "—";
+  const dateValue = String(value).replace(" ", "T");
+  const date = new Date(dateValue.length === 10 ? `${dateValue}T00:00:00Z` : `${dateValue}Z`);
+  return Number.isNaN(date.getTime())
+    ? "—"
+    : new Intl.DateTimeFormat("fr-FR", { ...options, timeZone: "Africa/Dakar" }).format(date);
+}
+
+function cell(row, value) {
+  const item = document.createElement("td");
+  item.textContent = value;
+  row.append(item);
+}
+
+function setFormValue(form, name, value) {
+  form.elements.namedItem(name).value = value ?? "";
+}
+
+function toLocalInput(value) {
+  return value ? String(value).replace(" ", "T").slice(0, 16) : "";
+}
+
+function localNowInput() {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Dakar",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23"
+  }).formatToParts(new Date()).reduce((values, part) => {
+    if (part.type !== "literal") values[part.type] = part.value;
+    return values;
+  }, {});
+  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
+}
+
+async function loadDashboard() {
+  const data = await api("/admin/dashboard");
+  const cards = [
+    ["Membres", `${data.members.active} actifs / ${data.members.total}`],
+    ["Événements publiés à venir", data.upcomingEvents],
+    ["Nouveaux messages", data.unreadMessages],
+    ["Demandes d’adhésion à examiner", data.pendingMembershipApplications],
+    ["Cotisations enregistrées", xof(data.finances.totalDueXof)],
+    ["Paiements enregistrés", xof(data.finances.totalPaidXof)]
+  ];
+  document.querySelector("#dashboard-cards").innerHTML = cards.map(([label, value]) =>
+    `<article class="admin-stat"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></article>`
+  ).join("");
+}
+
+async function loadEvents() {
+  const { events } = await api("/events/manage");
+  state.events = events;
+  const table = document.querySelector("#events-table");
+  table.innerHTML = events.length ? events.map((event) => `
+    <tr>
+      <td>${escapeHtml(event.title)}</td>
+      <td>${escapeHtml(formatDate(event.startsAt, { dateStyle: "medium", timeStyle: "short" }))}</td>
+      <td>${escapeHtml(event.location)}</td>
+      <td><span class="status-pill">${event.status === "published" ? "Publié" : "Brouillon"}</span></td>
+      <td class="row-actions">
+        <button type="button" class="small-button" data-edit-event="${Number(event.id)}">Modifier</button>
+        <button type="button" class="small-button danger-button" data-delete-event="${Number(event.id)}">Supprimer</button>
+      </td>
+    </tr>`).join("") : '<tr><td colspan="5">Aucun événement enregistré.</td></tr>';
+}
+
+async function loadArticles() {
+  const { articles } = await api("/news/manage");
+  state.articles = articles;
+  document.querySelector("#news-table").innerHTML = articles.length ? articles.map((article) => `
+    <tr>
+      <td>${escapeHtml(article.title)}</td>
+      <td>${escapeHtml(article.category)}</td>
+      <td><span class="status-pill">${article.status === "published" ? "Publié" : "Brouillon"}</span></td>
+      <td class="row-actions">
+        <button type="button" class="small-button" data-edit-news="${Number(article.id)}">Modifier</button>
+        <button type="button" class="small-button danger-button" data-delete-news="${Number(article.id)}">Supprimer</button>
+      </td>
+    </tr>`).join("") : '<tr><td colspan="4">Aucune actualité enregistrée.</td></tr>';
+}
+
+async function loadCommissions() {
+  const { commissions } = await api("/admin/commissions");
+  state.commissions = commissions;
+  document.querySelector("#commissions-table").innerHTML = commissions.length ? commissions.map((commission) => `
+    <tr>
+      <td>${escapeHtml(commission.name)}</td>
+      <td>${escapeHtml(commission.description)}</td>
+      <td>${escapeHtml(commission.memberCount)}</td>
+      <td class="row-actions">
+        <button type="button" class="small-button" data-edit-commission="${Number(commission.id)}">Modifier</button>
+        <button type="button" class="small-button danger-button" data-delete-commission="${Number(commission.id)}">Supprimer</button>
+      </td>
+    </tr>`).join("") : '<tr><td colspan="4">Aucune commission enregistrée.</td></tr>';
+  const options = commissions.map((commission) =>
+    `<option value="${Number(commission.id)}">${escapeHtml(commission.name)}</option>`
+  ).join("");
+  document.querySelector("#member-commission").innerHTML = `<option value="">Aucune</option>${options}`;
+}
+
+async function loadMembers() {
+  const { members } = await api("/admin/members");
+  state.members = members;
+  document.querySelector("#members-table").innerHTML = members.length ? members.map((member) => `
+    <tr>
+      <td>${escapeHtml(`${member.firstName} ${member.lastName}`)}</td>
+      <td>${escapeHtml(member.email || "Invitation en attente")}</td>
+      <td>${escapeHtml(member.phone)}</td>
+      <td>${escapeHtml(member.commissionName || "—")}</td>
+      <td><span class="status-pill">${member.status === "active" ? "Actif" : "Inactif"}</span></td>
+      <td class="row-actions">
+        <button type="button" class="small-button" data-edit-member="${Number(member.id)}">Modifier</button>
+        <button type="button" class="small-button" data-toggle-member="${Number(member.id)}" data-next-status="${member.status === "active" ? "inactive" : "active"}">${member.status === "active" ? "Désactiver" : "Réactiver"}</button>
+        ${member.email ? `<button type="button" class="small-button" data-reinvite-member="${Number(member.id)}">Nouvelle invitation</button>` : ""}
+      </td>
+    </tr>`).join("") : '<tr><td colspan="6">Aucun membre enregistré.</td></tr>';
+
+  const activeOptions = members.filter((member) => member.status === "active").map((member) =>
+    `<option value="${Number(member.id)}">${escapeHtml(`${member.firstName} ${member.lastName}`)}</option>`
+  ).join("");
+  document.querySelector("#due-member").innerHTML = `<option value="">Sélectionner un membre</option>${activeOptions}`;
+}
+
+async function loadDues() {
+  const { dues } = await api("/admin/dues");
+  state.dues = dues;
+  document.querySelector("#dues-table").innerHTML = dues.length ? dues.map((due) => `
+    <tr>
+      <td>${escapeHtml(`${due.firstName} ${due.lastName}`)}</td>
+      <td>${escapeHtml(due.period)}</td>
+      <td>${escapeHtml(xof(due.amountXof))}</td>
+      <td>${escapeHtml(xof(due.paidXof))}</td>
+      <td><span class="status-pill">${due.status === "paid" ? "Réglée" : due.status === "partial" ? "Partielle" : "À régler"}</span></td>
+    </tr>`).join("") : '<tr><td colspan="5">Aucune cotisation enregistrée.</td></tr>';
+
+  const dueOptions = dues.filter((due) => due.status !== "paid").map((due) => {
+    const remaining = due.amountXof - due.paidXof;
+    return `<option value="${Number(due.id)}">${escapeHtml(`${due.firstName} ${due.lastName} · ${due.period} · solde ${xof(remaining)}`)}</option>`;
+  }).join("");
+  document.querySelector("#payment-due").innerHTML = `<option value="">Sélectionner une cotisation</option>${dueOptions}`;
+}
+
+async function loadPayments() {
+  const { payments } = await api("/admin/payments");
+  const methods = { cash: "Espèces", bank_transfer: "Virement", mobile_money: "Paiement mobile" };
+  document.querySelector("#payments-table").innerHTML = payments.length ? payments.map((payment) => `
+    <tr>
+      <td>${escapeHtml(`${payment.firstName} ${payment.lastName}`)}</td>
+      <td>${escapeHtml(payment.period)}</td>
+      <td>${escapeHtml(xof(payment.amountXof))}</td>
+      <td>${escapeHtml(methods[payment.method] || payment.method)}</td>
+      <td>${escapeHtml(formatDate(payment.paidAt, { dateStyle: "medium", timeStyle: "short" }))}</td>
+      <td>${escapeHtml(payment.reference || "—")}</td>
+    </tr>`).join("") : '<tr><td colspan="6">Aucun paiement enregistré.</td></tr>';
+}
+
+async function loadMessages() {
+  const { messages } = await api("/admin/messages");
+  document.querySelector("#messages-table").innerHTML = messages.length ? messages.map((message) => `
+    <tr>
+      <td>${escapeHtml(formatDate(message.createdAt, { dateStyle: "medium", timeStyle: "short" }))}</td>
+      <td><strong>${escapeHtml(message.name)}</strong><br><a href="mailto:${encodeURIComponent(message.email)}">${escapeHtml(message.email)}</a>${message.phone ? `<br>${escapeHtml(message.phone)}` : ""}</td>
+      <td><strong>${escapeHtml(message.subject)}</strong><p class="message-body">${escapeHtml(message.message)}</p></td>
+      <td><span class="status-pill">${message.status === "new" ? "Nouveau" : message.status === "read" ? "Lu" : "Archivé"}</span></td>
+      <td>${message.status === "archived" ? "—" : `<button type="button" class="small-button" data-message-id="${Number(message.id)}" data-message-status="${message.status === "new" ? "read" : "archived"}">${message.status === "new" ? "Marquer lu" : "Archiver"}</button>`}</td>
+    </tr>`).join("") : '<tr><td colspan="5">Aucun message reçu.</td></tr>';
+}
+
+async function loadMembershipApplications() {
+  const { applications } = await api("/admin/membership-applications");
+  state.applications = applications;
+  const statusLabels = {
+    pending: "À examiner",
+    reviewing: "En cours d’examen",
+    approved: "Acceptée",
+    rejected: "Refusée"
+  };
+  document.querySelector("#applications-table").innerHTML = applications.length ? applications.map((application) => `
+    <tr>
+      <td><strong>${escapeHtml(`${application.firstName} ${application.lastName}`)}</strong></td>
+      <td>${escapeHtml(application.phone)}${application.email ? `<br><a href="mailto:${encodeURIComponent(application.email)}">${escapeHtml(application.email)}</a>` : ""}</td>
+      <td>${escapeHtml(application.address || "—")}</td>
+      <td class="message-body">${escapeHtml(application.motivation || "—")}</td>
+      <td>${escapeHtml(formatDate(application.createdAt, { dateStyle: "medium", timeStyle: "short" }))}</td>
+      <td><select class="application-status-select" data-application-status="${Number(application.id)}" aria-label="Statut de la demande de ${escapeHtml(`${application.firstName} ${application.lastName}`)}">
+        ${Object.entries(statusLabels).map(([value, label]) => `<option value="${value}"${application.status === value ? " selected" : ""}>${label}</option>`).join("")}
+      </select></td>
+      <td><button type="button" class="small-button" data-update-application="${Number(application.id)}">Enregistrer</button></td>
+    </tr>`).join("") : '<tr><td colspan="7">Aucune demande d’adhésion reçue.</td></tr>';
+}
+
+async function refreshAll() {
+  await Promise.all([loadDashboard(), loadEvents(), loadArticles(), loadCommissions(), loadMembers(), loadDues(), loadPayments(), loadMessages(), loadMembershipApplications()]);
+}
+
+function switchPanel(button) {
+  document.querySelectorAll("[data-admin-panel]").forEach((panel) => {
+    panel.hidden = panel.id !== button.dataset.panelTarget;
+  });
+  document.querySelectorAll("[data-panel-target]").forEach((tab) => {
+    const selected = tab === button;
+    tab.classList.toggle("is-selected", selected);
+    tab.setAttribute("aria-pressed", String(selected));
+  });
+  if (button.dataset.panelTarget === "messages-panel") loadMessages().catch((error) => showAdminMessage(error.message, true));
+  if (button.dataset.panelTarget === "applications-panel") loadMembershipApplications().catch((error) => showAdminMessage(error.message, true));
+}
+
+function resetEventForm() {
+  eventForm.reset();
+  setFormValue(eventForm, "id", "");
+  document.querySelector("#event-submit").textContent = "Créer l’événement";
+  document.querySelector("#event-cancel").hidden = true;
+}
+
+function resetNewsForm() {
+  newsForm.reset();
+  setFormValue(newsForm, "id", "");
+  document.querySelector("#news-submit").textContent = "Créer l’actualité";
+  document.querySelector("#news-cancel").hidden = true;
+}
+
+function resetCommissionForm() {
+  commissionForm.reset();
+  setFormValue(commissionForm, "id", "");
+  document.querySelector("#commission-submit").textContent = "Ajouter une commission";
+  document.querySelector("#commission-cancel").hidden = true;
+}
+
+eventForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const values = Object.fromEntries(new FormData(eventForm).entries());
+  const id = values.id;
+  delete values.id;
+  try {
+    await api(id ? `/events/${encodeURIComponent(id)}` : "/events", jsonOptions(id ? "PATCH" : "POST", values));
+    resetEventForm();
+    showAdminMessage(id ? "Événement mis à jour." : "Événement créé.");
+    await Promise.all([loadEvents(), loadDashboard()]);
+  } catch (error) {
+    showAdminMessage(error.message, true);
+  }
+});
+
+document.querySelector("#event-cancel").addEventListener("click", resetEventForm);
+newsForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const values = Object.fromEntries(new FormData(newsForm).entries());
+  const id = values.id;
+  delete values.id;
+  try {
+    await api(id ? `/news/${encodeURIComponent(id)}` : "/news", jsonOptions(id ? "PATCH" : "POST", values));
+    resetNewsForm();
+    showAdminMessage(id ? "Actualité mise à jour." : "Actualité créée.");
+    await loadArticles();
+  } catch (error) {
+    showAdminMessage(error.message, true);
+  }
+});
+
+document.querySelector("#news-cancel").addEventListener("click", resetNewsForm);
+document.querySelector("#news-table").addEventListener("click", async (event) => {
+  const editButton = event.target.closest("[data-edit-news]");
+  const deleteButton = event.target.closest("[data-delete-news]");
+  if (editButton) {
+    const article = state.articles.find((candidate) => String(candidate.id) === editButton.dataset.editNews);
+    if (!article) return;
+    setFormValue(newsForm, "id", article.id);
+    setFormValue(newsForm, "title", article.title);
+    setFormValue(newsForm, "category", article.category);
+    setFormValue(newsForm, "excerpt", article.excerpt);
+    setFormValue(newsForm, "content", article.content);
+    setFormValue(newsForm, "status", article.status);
+    document.querySelector("#news-submit").textContent = "Enregistrer les modifications";
+    document.querySelector("#news-cancel").hidden = false;
+    newsForm.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  if (deleteButton && window.confirm("Supprimer définitivement cette actualité ?")) {
+    try {
+      await api(`/news/${encodeURIComponent(deleteButton.dataset.deleteNews)}`, { method: "DELETE" });
+      showAdminMessage("Actualité supprimée.");
+      await loadArticles();
+    } catch (error) {
+      showAdminMessage(error.message, true);
+    }
+  }
+});
+
+document.querySelector("#events-table").addEventListener("click", async (event) => {
+  const editButton = event.target.closest("[data-edit-event]");
+  const deleteButton = event.target.closest("[data-delete-event]");
+  if (editButton) {
+    const item = state.events.find((candidate) => String(candidate.id) === editButton.dataset.editEvent);
+    if (!item) return;
+    setFormValue(eventForm, "id", item.id);
+    setFormValue(eventForm, "title", item.title);
+    setFormValue(eventForm, "description", item.description);
+    setFormValue(eventForm, "location", item.location);
+    setFormValue(eventForm, "startsAt", toLocalInput(item.startsAt));
+    setFormValue(eventForm, "endsAt", toLocalInput(item.endsAt));
+    setFormValue(eventForm, "status", item.status);
+    document.querySelector("#event-submit").textContent = "Enregistrer les modifications";
+    document.querySelector("#event-cancel").hidden = false;
+    eventForm.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  if (deleteButton && window.confirm("Supprimer définitivement cet événement ?")) {
+    try {
+      await api(`/events/${encodeURIComponent(deleteButton.dataset.deleteEvent)}`, { method: "DELETE" });
+      showAdminMessage("Événement supprimé.");
+      await Promise.all([loadEvents(), loadDashboard()]);
+    } catch (error) {
+      showAdminMessage(error.message, true);
+    }
+  }
+});
+
+memberForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const values = Object.fromEntries(new FormData(memberForm).entries());
+  const invitationStatus = document.querySelector("#invitation-status");
+  const memberId = values.id;
+  delete values.id;
+  try {
+    if (memberId) {
+      await api(`/admin/members/${encodeURIComponent(memberId)}`, jsonOptions("PATCH", values));
+      resetMemberForm();
+      showAdminMessage("Fiche membre mise à jour.");
+    } else {
+      const result = await api("/admin/members", jsonOptions("POST", values));
+      const inviteUrl = `${window.location.origin}/connexion.html#invite=${encodeURIComponent(result.invitationToken)}`;
+      showStatus(invitationStatus, `${result.warning} ${inviteUrl}`, false);
+      resetMemberForm();
+    }
+    await Promise.all([loadMembers(), loadDashboard()]);
+  } catch (error) {
+    showAdminMessage(error.message, true);
+  }
+});
+
+document.querySelector("#member-cancel").addEventListener("click", resetMemberForm);
+document.querySelector("#members-table").addEventListener("click", async (event) => {
+  const editButton = event.target.closest("[data-edit-member]");
+  const toggleButton = event.target.closest("[data-toggle-member]");
+  const reinviteButton = event.target.closest("[data-reinvite-member]");
+  if (editButton) {
+    const member = state.members.find((item) => String(item.id) === editButton.dataset.editMember);
+    if (!member) return;
+    setFormValue(memberForm, "id", member.id);
+    setFormValue(memberForm, "firstName", member.firstName);
+    setFormValue(memberForm, "lastName", member.lastName);
+    setFormValue(memberForm, "email", member.email);
+    setFormValue(memberForm, "phone", member.phone);
+    setFormValue(memberForm, "commissionId", member.commissionId);
+    setFormValue(memberForm, "status", member.status);
+    document.querySelector("#member-form-title").textContent = "Modifier la fiche membre";
+    document.querySelector("#member-submit").textContent = "Enregistrer les modifications";
+    document.querySelector("#member-status-field").hidden = false;
+    document.querySelector("#member-cancel").hidden = false;
+    memberForm.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  if (toggleButton) {
+    const member = state.members.find((item) => String(item.id) === toggleButton.dataset.toggleMember);
+    if (!member) return;
+    try {
+      await api(`/admin/members/${encodeURIComponent(member.id)}`, jsonOptions("PATCH", {
+        firstName: member.firstName,
+        lastName: member.lastName,
+        email: member.email,
+        phone: member.phone,
+        commissionId: member.commissionId,
+        status: toggleButton.dataset.nextStatus,
+      }));
+      showAdminMessage("Statut du membre mis à jour.");
+      await Promise.all([loadMembers(), loadDashboard()]);
+    } catch (error) {
+      showAdminMessage(error.message, true);
+    }
+  }
+  if (reinviteButton) {
+    try {
+      const result = await api(`/admin/members/${encodeURIComponent(reinviteButton.dataset.reinviteMember)}/reinvite`, jsonOptions("POST", {}));
+      const inviteUrl = `${window.location.origin}/connexion.html#invite=${encodeURIComponent(result.invitationToken)}`;
+      const invitationStatus = document.querySelector("#invitation-status");
+      showStatus(invitationStatus, `${result.warning} ${inviteUrl}`, false);
+    } catch (error) {
+      showAdminMessage(error.message, true);
+    }
+  }
+});
+
+commissionForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const values = Object.fromEntries(new FormData(commissionForm).entries());
+  const id = values.id;
+  delete values.id;
+  try {
+    await api(id ? `/admin/commissions/${encodeURIComponent(id)}` : "/admin/commissions", jsonOptions(id ? "PATCH" : "POST", values));
+    resetCommissionForm();
+    showAdminMessage(id ? "Commission modifiée." : "Commission ajoutée.");
+    await Promise.all([loadCommissions(), loadMembers()]);
+  } catch (error) {
+    showAdminMessage(error.message, true);
+  }
+});
+
+document.querySelector("#commission-cancel").addEventListener("click", resetCommissionForm);
+document.querySelector("#commissions-table").addEventListener("click", async (event) => {
+  const editButton = event.target.closest("[data-edit-commission]");
+  const deleteButton = event.target.closest("[data-delete-commission]");
+  if (editButton) {
+    const commission = state.commissions.find((item) => String(item.id) === editButton.dataset.editCommission);
+    if (!commission) return;
+    setFormValue(commissionForm, "id", commission.id);
+    setFormValue(commissionForm, "name", commission.name);
+    setFormValue(commissionForm, "description", commission.description);
+    document.querySelector("#commission-submit").textContent = "Enregistrer les modifications";
+    document.querySelector("#commission-cancel").hidden = false;
+    commissionForm.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  if (deleteButton && window.confirm("Supprimer cette commission ? Les membres conserveront leur compte mais n’auront plus d’affectation.")) {
+    try {
+      await api(`/admin/commissions/${encodeURIComponent(deleteButton.dataset.deleteCommission)}`, { method: "DELETE" });
+      showAdminMessage("Commission supprimée.");
+      await Promise.all([loadCommissions(), loadMembers()]);
+    } catch (error) {
+      showAdminMessage(error.message, true);
+    }
+  }
+});
+
+dueForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const values = Object.fromEntries(new FormData(dueForm).entries());
+  try {
+    await api("/admin/dues", jsonOptions("POST", values));
+    dueForm.reset();
+    showAdminMessage("Cotisation créée.");
+    await Promise.all([loadDues(), loadDashboard()]);
+  } catch (error) {
+    showAdminMessage(error.message, true);
+  }
+});
+
+paymentForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const values = Object.fromEntries(new FormData(paymentForm).entries());
+  try {
+    await api("/admin/payments", jsonOptions("POST", values));
+    paymentForm.reset();
+    setFormValue(paymentForm, "paidAt", localNowInput());
+    showAdminMessage("Paiement enregistré.");
+    await Promise.all([loadDues(), loadPayments(), loadDashboard()]);
+  } catch (error) {
+    showAdminMessage(error.message, true);
+  }
+});
+
+document.querySelector("#messages-table").addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-message-id]");
+  if (!button) return;
+  try {
+    await api(`/admin/messages/${encodeURIComponent(button.dataset.messageId)}`, jsonOptions("PATCH", {
+      status: button.dataset.messageStatus
+    }));
+    showAdminMessage("Statut du message mis à jour.");
+    await Promise.all([loadMessages(), loadDashboard()]);
+  } catch (error) {
+    showAdminMessage(error.message, true);
+  }
+});
+
+document.querySelector("#applications-table").addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-update-application]");
+  if (!button) return;
+  const row = button.closest("tr");
+  const select = row.querySelector("[data-application-status]");
+  try {
+    await api(`/admin/membership-applications/${encodeURIComponent(button.dataset.updateApplication)}`, jsonOptions("PATCH", {
+      status: select.value
+    }));
+    showAdminMessage("Statut de la demande mis à jour.");
+    await Promise.all([loadMembershipApplications(), loadDashboard()]);
+  } catch (error) {
+    showAdminMessage(error.message, true);
+  }
+});
+
+document.querySelectorAll("[data-panel-target]").forEach((button) => {
+  button.addEventListener("click", () => switchPanel(button));
+});
+
+document.querySelector("#admin-logout").addEventListener("click", async () => {
+  try {
+    await api("/auth/logout", { method: "POST" });
+    window.location.assign("connexion.html");
+  } catch (error) {
+    showAdminMessage(error.message, true);
+  }
+});
+
+async function initializeAdmin() {
+  try {
+    const { user } = await api("/auth/me");
+    if (user.role !== "admin") {
+      window.location.assign(user.role === "member" ? "membre.html" : "connexion.html");
+      return;
+    }
+    document.querySelector("#admin-email").textContent = user.email;
+    await refreshAll();
+    const requestedPanel = window.location.hash.slice(1);
+    const requestedTab = [...document.querySelectorAll("[data-panel-target]")]
+      .find((button) => button.dataset.panelTarget === requestedPanel);
+    if (requestedTab) switchPanel(requestedTab);
+    setFormValue(paymentForm, "paidAt", localNowInput());
+  } catch (error) {
+    if (error.message.includes("connecter")) {
+      window.location.assign("connexion.html");
+      return;
+    }
+    showAdminMessage(error.message, true);
+  }
+}
+
+initializeAdmin();

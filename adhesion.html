@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#4b241a">
+  <meta name="description" content="Envoyer une demande d’adhésion à la Dahira Massalikoul Jinane."><title>Adhésion — Dahira Massalikoul Jinane</title>
+  <link rel="icon" href="images/897ee588-77d5-42c0-b411-1458416c65ea.png"><link rel="stylesheet" href="styles.css"><script src="script.js" defer></script><script src="quick-actions.js" defer></script><script src="adhesion.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#contenu">Aller au contenu</a>
+<header class="site-header"><div class="shell header-inner">
+  <a class="brand" href="index.html"><img src="images/897ee588-77d5-42c0-b411-1458416c65ea.png" alt="" width="56" height="56"><span class="brand-copy"><strong>Massalikoul Jinane</strong><span>Touba Daroukhane</span></span></a>
+  <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="navigation"><span class="menu-toggle-label">Menu</span><span class="menu-icon" aria-hidden="true"><span></span><span></span></span></button>
+  <nav class="navigation" id="navigation" aria-label="Navigation principale"><a href="index.html">Accueil</a><a href="a-propos.html">Notre identité</a><a href="activites.html">Nos activités</a><a href="actualites.html">Actualités</a><a href="agenda.html">Événements</a><a href="galerie.html">Galerie</a><a href="contact.html">Contact</a><a href="connexion.html">Connexion</a><a class="nav-cta active" href="adhesion.html" aria-current="page">Nous rejoindre <span aria-hidden="true">↗</span></a></nav>
+</div></header>
+<main id="contenu" class="membership-page shell">
+  <section class="membership-intro">
+    <p class="eyebrow">Demande d’adhésion</p>
+    <h1>Rejoindre la <em>Dahira.</em></h1>
+    <p>Transmettez vos coordonnées au bureau. Votre demande sera examinée avant toute validation de votre adhésion.</p>
+    <aside class="membership-note"><strong>Étape suivante</strong><span>Un responsable pourra vous contacter pour échanger sur votre demande.</span></aside>
+  </section>
+  <section class="membership-form-panel" aria-labelledby="membership-title">
+    <div class="membership-form-heading"><p class="eyebrow">Votre demande</p><h2 id="membership-title">Quelques informations pour vous connaître.</h2></div>
+    <form class="platform-form" id="membership-form" method="post" action="/api/membership-applications">
+      <div class="form-row">
+        <label for="application-first-name">Prénom <span aria-hidden="true">*</span><input id="application-first-name" name="firstName" autocomplete="given-name" maxlength="100" required></label>
+        <label for="application-last-name">Nom <span aria-hidden="true">*</span><input id="application-last-name" name="lastName" autocomplete="family-name" maxlength="100" required></label>
+      </div>
+      <div class="form-row">
+        <label for="application-phone">Téléphone <span aria-hidden="true">*</span><input id="application-phone" name="phone" type="tel" autocomplete="tel" maxlength="40" placeholder="+221 77 000 00 00" required></label>
+        <label for="application-email">E-mail (facultatif)<input id="application-email" name="email" type="email" autocomplete="email" maxlength="254"></label>
+      </div>
+      <label for="application-address">Adresse ou quartier (facultatif)<input id="application-address" name="address" autocomplete="street-address" maxlength="250"></label>
+      <label for="application-motivation">Quelques mots sur votre souhait de nous rejoindre (facultatif)<textarea id="application-motivation" name="motivation" maxlength="2000" rows="5"></textarea></label>
+      <p class="privacy-note">Ces informations sont transmises au bureau uniquement pour l’examen de votre demande d’adhésion.</p>
+      <button class="button button-primary" type="submit">Envoyer ma demande d’adhésion <span aria-hidden="true">↗</span></button>
+      <p class="form-status" id="membership-status" role="status" aria-live="polite" hidden></p>
+    </form>
+    <noscript><p class="notice">Le formulaire sera envoyé au bureau lors de sa soumission.</p></noscript>
+  </section>
+</main>
+<footer class="site-footer"><div class="shell footer-inner"><a class="brand footer-brand" href="index.html"><img src="images/897ee588-77d5-42c0-b411-1458416c65ea.png" alt="" width="44" height="44"><span class="brand-copy"><strong>Massalikoul Jinane</strong><span>Touba Daroukhane</span></span></a><nav class="footer-nav" aria-label="Navigation de pied de page"><a href="a-propos.html">Notre identité</a><a href="activites.html">Activités</a><a href="actualites.html">Actualités</a><a href="agenda.html">Événements</a><a href="galerie.html">Galerie</a><a href="contact.html">Contact</a><a href="connexion.html">Connexion</a></nav></div><div class="shell footer-bottom"><span>© <span data-year></span> Dahira Massalikoul Jinane</span><span>Foi · Savoir · Fraternité</span></div></footer>
+</body>
+</html>
