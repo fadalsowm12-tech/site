@@ -28,6 +28,7 @@ function displayDate(value) {
 function renderEvent(event) {
   const article = document.createElement("article");
   article.className = "published-event";
+  article.id = `event-${event.id}`;
 
   const dateBox = document.createElement("div");
   dateBox.className = "published-event-date";
@@ -46,9 +47,16 @@ function renderEvent(event) {
   const location = document.createElement("p");
   location.className = "published-event-location";
   location.textContent = event.location;
+  const host = event.hostName ? document.createElement("p") : null;
+  if (host) {
+    host.className = "published-event-host";
+    host.textContent = `${siteI18n.t("Accueil de la rencontre :")} ${event.hostName}`;
+  }
   const description = document.createElement("p");
   description.textContent = siteI18n.localized(event, "description");
-  details.append(title, time, location, description);
+  details.append(title, time, location);
+  if (host) details.append(host);
+  details.append(description);
   article.append(dateBox, details);
   return article;
 }
@@ -92,7 +100,21 @@ async function loadEvents() {
     const result = await response.json();
     if (!response.ok) throw new Error(siteI18n.t(result.error || "Impossible de charger l’agenda."));
     events.push(...result.events);
+    const requestedEventId = /^#event-(\d+)$/.exec(window.location.hash)?.[1];
+    if (requestedEventId) {
+      selectedEventFilter = "all";
+      document.querySelectorAll("[data-event-filter]").forEach((button) => {
+        const selected = button.dataset.eventFilter === "all";
+        button.classList.toggle("is-selected", selected);
+        button.setAttribute("aria-pressed", String(selected));
+      });
+    }
     renderEvents();
+    if (requestedEventId) {
+      window.requestAnimationFrame(() => {
+        document.getElementById(`event-${requestedEventId}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    }
   } catch (error) {
     eventsStatus.hidden = false;
     eventsStatus.className = "form-status is-error events-status";

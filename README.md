@@ -41,6 +41,7 @@ Pour le développement avec redémarrage automatique : `npm.cmd run dev`.
 ## Fonctionnalités disponibles
 
 - **Agenda** : création, modification et suppression des événements dans l’administration. Seuls les événements publiés apparaissent dans l’agenda public et sur l’accueil.
+- **Accueil des rencontres** : pour une rencontre publiée à venir, l’administrateur lance le tirage, vérifie le membre proposé puis valide l’annonce. Il peut aussi choisir directement un membre parmi ceux qui n’ont pas encore accueilli pendant le cycle. La validation publie le nom complet sur l’agenda et enregistre une notification pour chaque fiche membre. Les membres disposant d’un compte actif la consultent dans leur espace. Les notifications ne sont pas envoyées par e-mail ou WhatsApp.
 - **Actualités** : rédaction, modification, publication ou suppression d’articles depuis l’administration ; la page publique permet la recherche, le tri, le filtrage par catégorie et les vues grille/liste.
 - **Langues** : interface disponible en français, anglais et wolof sur le site public, la connexion, l’espace membre et l’administration. Le choix est conservé dans le navigateur. Les traductions des actualités, événements et commissions se saisissent dans l’administration ; une traduction laissée vide affiche le texte français. Les traductions wolof de l’interface sont à faire relire par un locuteur de référence.
 - **Adhésion** : formulaire public relié à MySQL, limitation anti-spam et suivi des demandes par les administrateurs (à examiner, en cours, acceptée ou refusée). Après acceptation, l’administration crée la fiche membre et transmet l’invitation séparément.
@@ -63,13 +64,13 @@ Pour le développement avec redémarrage automatique : `npm.cmd run dev`.
 - Scripts de base de données et de création du premier administrateur dans `scripts/`.
 - Tests automatisés dans `tests/`.
 
-`npm run db:migrate` applique une seule fois les fichiers de migration numérotés, y compris les tables des actualités et des demandes d’adhésion ainsi que les colonnes de traduction (migration `004_multilingual_content.sql`). La configuration MySQL et les secrets sont lus depuis `.env`. Exécutez la migration avant de redémarrer le site mis à jour.
+`npm run db:migrate` applique une seule fois les fichiers de migration numérotés, y compris les tables des actualités et des demandes d’adhésion, les colonnes de traduction, et les tables du tirage d’accueil et des notifications (migrations `004_multilingual_content.sql` et `005_hosting_rotation.sql`). La configuration MySQL et les secrets sont lus depuis `.env`. Exécutez la migration avant de redémarrer le site mis à jour.
 
 ## Déploiement
 
 Le déploiement statique seul sur Netlify ne suffit plus : il n’exécute pas ce serveur Express ni ne fournit cette base MySQL. Déployez Node.js derrière HTTPS avec une base MySQL privée, configurez les variables d’environnement de production et utilisez un proxy de confiance uniquement si l’hébergeur en fournit un (`TRUST_PROXY=true`). Le fichier `_headers` reste utile pour un hébergement statique, tandis que le serveur Node applique ses propres en-têtes Helmet.
 
-Avant la mise en production, configurez les sauvegardes et tests de restauration, la politique de conservation/suppression des messages et données de membres, les comptes MySQL à privilèges minimaux, la distribution réelle des invitations et la surveillance des erreurs. Les paiements en ligne, l’envoi automatique d’e-mails, la réinitialisation de mot de passe et les permissions plus fines que les rôles administrateur/membre ne sont pas inclus dans cette version.
+Avant la mise en production, configurez les sauvegardes et tests de restauration, la politique de conservation/suppression des messages et données de membres, les comptes MySQL à privilèges minimaux, la distribution réelle des invitations et la surveillance des erreurs. Les paiements en ligne, les notifications externes par e-mail ou WhatsApp, la réinitialisation de mot de passe et les permissions plus fines que les rôles administrateur/membre ne sont pas inclus dans cette version.
 
 ## Vérification
 

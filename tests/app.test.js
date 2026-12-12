@@ -38,6 +38,33 @@ test("news management API rejects unauthenticated requests", async () => {
   assert.equal(response.status, 401);
 });
 
+test("hosting draws and member notifications require authenticated roles", async () => {
+  const previewResponse = await fetch(`${baseUrl}/api/events/1/host-preview`, {
+    method: "POST",
+    headers: { Origin: baseUrl }
+  });
+  assert.equal(previewResponse.status, 401);
+
+  const drawResponse = await fetch(`${baseUrl}/api/events/1/host-draw`, {
+    method: "POST",
+    headers: { Origin: baseUrl }
+  });
+  assert.equal(drawResponse.status, 401);
+
+  const notificationResponse = await fetch(`${baseUrl}/api/member/notifications`);
+  assert.equal(notificationResponse.status, 401);
+});
+
+test("the hosting workflow has a dedicated visible section in the admin interface", async () => {
+  const response = await fetch(`${baseUrl}/admin.html`);
+  const html = await response.text();
+
+  assert.equal(response.status, 200);
+  assert.match(html, /data-panel-target="hosting-panel"/);
+  assert.match(html, /id="hosting-panel"/);
+  assert.match(html, /id="hosting-events-table"/);
+});
+
 test("public site is served while backend implementation files are not", async () => {
   const publicResponse = await fetch(`${baseUrl}/index.html`);
   assert.equal(publicResponse.status, 200);

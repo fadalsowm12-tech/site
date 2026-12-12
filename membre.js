@@ -3,6 +3,7 @@
 const memberStatus = document.querySelector("#member-status");
 const memberDues = document.querySelector("#member-dues");
 const memberEvents = document.querySelector("#member-events");
+const memberNotifications = document.querySelector("#member-notifications");
 
 async function memberApi(path, options) {
   const response = await fetch(path, { credentials: "same-origin", ...options });
@@ -52,7 +53,41 @@ function renderMemberEvent(event) {
   const date = new Date(`${event.startsAt.replace(" ", "T")}Z`);
   description.textContent = `${new Intl.DateTimeFormat(siteI18n.locale, { dateStyle: "long", timeStyle: "short", timeZone: "Africa/Dakar" }).format(date)} · ${event.location}`;
   article.append(title, description);
+  if (event.hostName) {
+    const host = document.createElement("p");
+    host.className = "published-event-host";
+    host.textContent = `${siteI18n.t("Accueil de la rencontre :")} ${event.hostName}`;
+    article.append(host);
+  }
   return article;
+}
+
+function renderMemberNotifications(notifications) {
+  memberNotifications.replaceChildren();
+  if (!notifications.length) {
+    memberNotifications.textContent = siteI18n.t("Aucune notification pour le moment.");
+    return;
+  }
+
+  notifications.forEach((notification) => {
+    const article = document.createElement("article");
+    article.className = "member-notification";
+    const heading = document.createElement("h3");
+    heading.textContent = siteI18n.t("Résultat du tirage");
+    const eventLink = document.createElement("a");
+    eventLink.href = `agenda.html#event-${encodeURIComponent(notification.eventId)}`;
+    eventLink.textContent = siteI18n.localized(notification, "title");
+    const details = document.createElement("p");
+    const startsAt = new Date(`${notification.startsAt.replace(" ", "T")}Z`);
+    const date = new Intl.DateTimeFormat(siteI18n.locale, {
+      dateStyle: "long",
+      timeStyle: "short",
+      timeZone: "Africa/Dakar"
+    }).format(startsAt);
+    details.textContent = `${siteI18n.t("Accueil de la rencontre :")} ${notification.hostName} · ${date} · ${notification.location}`;
+    article.append(heading, eventLink, details);
+    memberNotifications.append(article);
+  });
 }
 
 function renderMemberCommissions(commissions) {
@@ -85,16 +120,18 @@ async function loadMember() {
     }
     window.dispatchEvent(new CustomEvent("site-authenticated", { detail: { role: user.role } }));
     document.querySelector("#member-email").textContent = user.email;
-    const [{ member, dues }, { events }, { commissions }] = await Promise.all([
+    const [{ member, dues }, { events }, { commissions }, { notifications }] = await Promise.all([
       memberApi("/api/member/summary"),
       memberApi("/api/events"),
-      memberApi("/api/member/commissions")
+      memberApi("/api/member/commissions"),
+      memberApi("/api/member/notifications")
     ]);
     document.querySelector("#member-name").textContent = `${member.firstName} ${member.lastName}`;
     document.querySelector("#member-phone").textContent = member.phone || "—";
     document.querySelector("#member-state").textContent = siteI18n.t(member.status === "active" ? "Actif" : "Inactif");
     renderMemberDues(dues);
     renderMemberCommissions(commissions);
+    renderMemberNotifications(notifications);
     memberEvents.replaceChildren(...events.map(renderMemberEvent));
     if (!events.length) memberEvents.textContent = "Aucun événement publié pour le moment.";
     const requestedSection = window.location.hash.slice(1);

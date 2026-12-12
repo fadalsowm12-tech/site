@@ -2,6 +2,7 @@
 
 const eventCard = document.querySelector("#home-next-event");
 const eventStatus = document.querySelector("#home-event-status");
+const eventHost = document.querySelector("#home-event-host");
 let upcomingEvents = [];
 
 function formatEventDate(value) {
@@ -20,6 +21,7 @@ function renderHomeEvent() {
     document.querySelector("#home-event-description").textContent =
       siteI18n.t("Les prochains rendez-vous apparaîtront ici après leur publication.");
     document.querySelector("#home-event-location").textContent = "Dahira Massalikoul Jinane";
+    eventHost.hidden = true;
     return;
   }
 
@@ -33,6 +35,10 @@ function renderHomeEvent() {
   document.querySelector("#home-event-location").textContent = nextEvent.location;
   document.querySelector("#home-event-description").textContent =
     `${date.time}${description ? ` · ${description}` : ""}`;
+  eventHost.hidden = !nextEvent.hostName;
+  eventHost.textContent = nextEvent.hostName
+    ? `${siteI18n.t("Accueil de la rencontre :")} ${nextEvent.hostName}`
+    : "";
   eventCard.setAttribute("aria-label", `${title}, ${date.day} ${date.month}, ${nextEvent.location}`);
 }
 

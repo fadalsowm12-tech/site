@@ -7,8 +7,13 @@ const memberForm = document.querySelector("#member-form");
 const commissionForm = document.querySelector("#commission-form");
 const dueForm = document.querySelector("#due-form");
 const paymentForm = document.querySelector("#payment-form");
+const hostDrawDialog = document.querySelector("#host-draw-dialog");
+const hostDrawForm = document.querySelector("#host-draw-form");
 
-const state = { members: [], commissions: [], dues: [], events: [], articles: [], applications: [] };
+const state = {
+  members: [], commissions: [], dues: [], events: [], articles: [], applications: [],
+  hostDrawPreview: null
+};
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, (character) => ({
@@ -81,6 +86,11 @@ function toLocalInput(value) {
   return value ? String(value).replace(" ", "T").slice(0, 16) : "";
 }
 
+function isUpcomingEvent(event) {
+  const startsAt = new Date(`${String(event.startsAt).replace(" ", "T")}Z`);
+  return startsAt.getTime() >= Date.now();
+}
+
 function localNowInput() {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Africa/Dakar",
@@ -122,12 +132,131 @@ async function loadEvents() {
       <td>${escapeHtml(formatDate(event.startsAt, { dateStyle: "medium", timeStyle: "short" }))}</td>
       <td>${escapeHtml(event.location)}</td>
       <td><span class="status-pill">${event.status === "published" ? "Publié" : "Brouillon"}</span></td>
+      <td>${escapeHtml(event.hostName || "Hôte non désigné")}</td>
       <td class="row-actions">
         <button type="button" class="small-button" data-edit-event="${Number(event.id)}">Modifier</button>
         <button type="button" class="small-button danger-button" data-delete-event="${Number(event.id)}">Supprimer</button>
       </td>
-    </tr>`).join("") : '<tr><td colspan="5">Aucun événement enregistré.</td></tr>';
+    </tr>`).join("") : '<tr><td colspan="6">Aucun événement enregistré.</td></tr>';
+  renderHostingEvents(events);
 }
+
+function renderHostingEvents(events) {
+  const upcomingEvents = events
+    .filter((event) => event.status === "published" && isUpcomingEvent(event))
+    .sort((left, right) => {
+      const leftTime = new Date(`${String(left.startsAt).replace(" ", "T")}Z`).getTime();
+      const rightTime = new Date(`${String(right.startsAt).replace(" ", "T")}Z`).getTime();
+      return leftTime - rightTime;
+    });
+  document.querySelector("#hosting-events-table").innerHTML = upcomingEvents.length
+    ? upcomingEvents.map((event) => `
+      <tr>
+        <td>${escapeHtml(siteI18n.localized(event, "title"))}</td>
+        <td>${escapeHtml(formatDate(event.startsAt, { dateStyle: "medium", timeStyle: "short" }))}</td>
+        <td>${escapeHtml(event.location)}</td>
+        <td>${escapeHtml(event.hostName || siteI18n.t("En attente de désignation"))}</td>
+        <td class="row-actions">
+          ${event.hostName
+            ? `<span class="status-pill">${escapeHtml(siteI18n.t("Déjà désigné"))}</span>`
+            : `<button type="button" class="small-button" data-host-preview="${Number(event.id)}">${escapeHtml(siteI18n.t("Lancer le tirage"))}</button>`}
+        </td>
+      </tr>`).join("")
+    : `<tr><td colspan="5">${siteI18n.t("Aucune rencontre publiée à venir.")}</td></tr>`;
+}
+
+function updateHostDrawMode() {
+  const isManual = document.querySelector("#host-assignment-mode").value === "manual";
+  document.querySelector("#host-random-preview").hidden = isManual;
+  document.querySelector("#host-manual-choice").hidden = !isManual;
+  document.querySelector("#host-member-choice").required = isManual;
+}
+
+function openHostDrawDialog(eventItem, preview) {
+  state.hostDrawPreview = {
+    eventId: eventItem.id,
+    previewToken: preview.previewToken
+  };
+  document.querySelector("#host-draw-event").textContent = [
+    siteI18n.localized(eventItem, "title"),
+    formatDate(eventItem.startsAt, { dateStyle: "medium", timeStyle: "short" }),
+    eventItem.location
+  ].filter(Boolean).join(" · ");
+  document.querySelector("#host-preview-name").textContent =
+    `${preview.host.firstName} ${preview.host.lastName}`;
+  document.querySelector("#host-draw-cycle").textContent = preview.startsNewCycle
+    ? `${siteI18n.t("Le cycle suivant commencera après validation.")} ${siteI18n.t("Cycle :")} ${preview.cycleNumber}`
+    : `${siteI18n.t("Cycle actuel :")} ${preview.cycleNumber}`;
+
+  const memberSelect = document.querySelector("#host-member-choice");
+  memberSelect.replaceChildren(new Option(siteI18n.t("Choisir un membre"), ""));
+  preview.eligibleMembers.forEach((member) => {
+    memberSelect.add(new Option(`${member.firstName} ${member.lastName}`, String(member.id)));
+  });
+  document.querySelector("#host-assignment-mode").value = "random";
+  document.querySelector("#host-draw-status").hidden = true;
+  updateHostDrawMode();
+  hostDrawDialog.showModal();
+}
+
+async function launchHostPreview(drawButton) {
+  const eventItem = state.events.find((item) => String(item.id) === drawButton.dataset.hostPreview);
+  if (!eventItem) {
+    showAdminMessage(siteI18n.t("Événement introuvable."), true);
+    return;
+  }
+  drawButton.disabled = true;
+  try {
+    const preview = await api(
+      `/events/${encodeURIComponent(eventItem.id)}/host-preview`,
+      { method: "POST" }
+    );
+    openHostDrawDialog(eventItem, preview);
+  } catch (error) {
+    showAdminMessage(siteI18n.t(error.message), true);
+  } finally {
+    drawButton.disabled = false;
+  }
+}
+
+hostDrawDialog.addEventListener("close", () => {
+  state.hostDrawPreview = null;
+  hostDrawForm.reset();
+  document.querySelector("#host-draw-status").hidden = true;
+  updateHostDrawMode();
+});
+
+document.querySelector("#host-assignment-mode").addEventListener("change", updateHostDrawMode);
+document.querySelector("#host-draw-cancel").addEventListener("click", () => hostDrawDialog.close());
+
+hostDrawForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const preview = state.hostDrawPreview;
+  if (!preview) return;
+
+  const mode = document.querySelector("#host-assignment-mode").value;
+  const body = { mode, previewToken: preview.previewToken };
+  if (mode === "manual") body.memberId = document.querySelector("#host-member-choice").value;
+
+  const submitButton = document.querySelector("#host-draw-confirm");
+  submitButton.disabled = true;
+  try {
+    const result = await api(
+      `/events/${encodeURIComponent(preview.eventId)}/host-draw`,
+      jsonOptions("POST", body)
+    );
+    hostDrawDialog.close();
+    showAdminMessage(
+      `${siteI18n.t("Hôte désigné :")} ${result.host.firstName} ${result.host.lastName}. ` +
+      `${siteI18n.t("Notifications créées :")} ${result.notificationsCreated}.`
+    );
+    await loadEvents();
+  } catch (error) {
+    showStatus(document.querySelector("#host-draw-status"), siteI18n.t(error.message), true);
+  } finally {
+    submitButton.disabled = false;
+  }
+});
 
 async function loadArticles() {
   const { articles } = await api("/news/manage");
@@ -395,6 +524,11 @@ document.querySelector("#events-table").addEventListener("click", async (event) 
       showAdminMessage(error.message, true);
     }
   }
+});
+
+document.querySelector("#hosting-events-table").addEventListener("click", async (event) => {
+  const drawButton = event.target.closest("[data-host-preview]");
+  if (drawButton) await launchHostPreview(drawButton);
 });
 
 memberForm.addEventListener("submit", async (event) => {

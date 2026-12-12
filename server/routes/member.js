@@ -59,4 +59,32 @@ router.get("/commissions", async (req, res) => {
   res.json({ commissions });
 });
 
+router.get("/notifications", async (req, res) => {
+  const [members] = await pool.execute(
+    "SELECT id FROM members WHERE user_id = ? LIMIT 1",
+    [req.session.user.id]
+  );
+  if (!members.length) {
+    res.status(404).json({ error: "Profil membre introuvable. Contactez un administrateur." });
+    return;
+  }
+
+  const [notifications] = await pool.execute(
+    `SELECT events.id AS eventId, events.title, events.title_en AS titleEn,
+            events.title_wo AS titleWo, events.location,
+            events.starts_at AS startsAt,
+            CONCAT(host_member.first_name, ' ', host_member.last_name) AS hostName,
+            member_notifications.created_at AS createdAt
+     FROM member_notifications
+     JOIN events ON events.id = member_notifications.event_id
+     JOIN event_hosts ON event_hosts.event_id = events.id
+     JOIN members AS host_member ON host_member.id = event_hosts.member_id
+     WHERE member_notifications.member_id = ?
+     ORDER BY member_notifications.created_at DESC
+     LIMIT 30`,
+    [members[0].id]
+  );
+  res.json({ notifications });
+});
+
 module.exports = { router };
