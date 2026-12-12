@@ -20,7 +20,7 @@ function articleDate(article) {
 function formatArticleDate(article) {
   const date = articleDate(article);
   return date
-    ? `Publié le ${new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeZone: "Africa/Dakar" }).format(date)}`
+    ? `${siteI18n.t("Publié le")} ${new Intl.DateTimeFormat(siteI18n.locale, { dateStyle: "long", timeZone: "Africa/Dakar" }).format(date)}`
     : "";
 }
 
@@ -38,25 +38,25 @@ function renderArticle(article) {
 
   const category = document.createElement("span");
   category.className = "news-category";
-  category.textContent = article.category;
+  category.textContent = siteI18n.localized(article, "category");
 
   const title = document.createElement("h2");
-  title.textContent = article.title;
+  title.textContent = siteI18n.localized(article, "title");
 
   const publishedAt = document.createElement("p");
   publishedAt.className = "news-date";
   publishedAt.textContent = formatArticleDate(article);
 
   const excerpt = document.createElement("p");
-  excerpt.textContent = article.excerpt;
+  excerpt.textContent = siteI18n.localized(article, "excerpt");
 
   const details = document.createElement("details");
   details.className = "news-details";
   const summary = document.createElement("summary");
-  summary.textContent = "Lire la suite";
+  summary.textContent = siteI18n.t("Lire la suite");
   const content = document.createElement("p");
   content.className = "news-article-body";
-  content.textContent = article.content;
+  content.textContent = siteI18n.localized(article, "content");
   details.append(summary, content);
   copy.append(category, title, publishedAt, excerpt, details);
   card.append(art, copy);
@@ -65,15 +65,26 @@ function renderArticle(article) {
 
 function renderCategories() {
   const categories = [...new Set(articles.map((article) => article.category.trim()).filter(Boolean))]
-    .sort((left, right) => left.localeCompare(right, "fr"));
+    .sort((left, right) => {
+      const leftArticle = articles.find((article) => article.category === left);
+      const rightArticle = articles.find((article) => article.category === right);
+      return siteI18n.localized(leftArticle, "category").localeCompare(
+        siteI18n.localized(rightArticle, "category"),
+        siteI18n.locale
+      );
+    });
   const options = ["", ...categories];
   newsCategories.replaceChildren(...options.map((category) => {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "news-category-chip";
+    button.dataset.category = category;
     button.classList.toggle("is-selected", category === selectedCategory);
     button.setAttribute("aria-pressed", String(category === selectedCategory));
-    button.textContent = category || "Toutes les catégories";
+    const article = articles.find((item) => item.category === category);
+    button.textContent = category
+      ? siteI18n.localized(article, "category")
+      : siteI18n.t("Toutes les catégories");
     button.addEventListener("click", () => {
       selectedCategory = category;
       render();
@@ -83,10 +94,13 @@ function renderCategories() {
 }
 
 function render() {
-  const search = newsSearch.value.trim().toLocaleLowerCase("fr");
+  const search = newsSearch.value.trim().toLocaleLowerCase(siteI18n.locale);
   const filtered = articles.filter((article) => {
     const matchesCategory = !selectedCategory || article.category === selectedCategory;
-    const text = `${article.title} ${article.category} ${article.excerpt} ${article.content}`.toLocaleLowerCase("fr");
+    const text = ["title", "category", "excerpt", "content"]
+      .map((field) => siteI18n.localized(article, field))
+      .join(" ")
+      .toLocaleLowerCase(siteI18n.locale);
     return matchesCategory && text.includes(search);
   });
   filtered.sort((left, right) => {
@@ -98,37 +112,41 @@ function render() {
   newsGrid.replaceChildren(...filtered.map(renderArticle));
   newsEmpty.hidden = filtered.length > 0;
   newsCategories.querySelectorAll("button").forEach((button) => {
-    const active = (button.textContent === "Toutes les catégories" ? "" : button.textContent) === selectedCategory;
+    const active = button.dataset.category === selectedCategory;
     button.classList.toggle("is-selected", active);
     button.setAttribute("aria-pressed", String(active));
   });
 
   if (!articles.length) {
-    newsEmptyDescription.textContent = "Les actualités publiées par l’administration apparaîtront ici.";
+    newsEmptyDescription.textContent = siteI18n.t("Les actualités publiées par l’administration apparaîtront ici.");
   } else if (filtered.length) {
     newsEmptyDescription.textContent = "";
   } else {
-    newsEmptyDescription.textContent = "Aucun article ne correspond à votre recherche. Modifiez ou réinitialisez vos critères.";
+    newsEmptyDescription.textContent = siteI18n.t("Aucun article ne correspond à votre recherche. Modifiez ou réinitialisez vos critères.");
   }
   newsStatus.hidden = false;
   newsStatus.className = "notice news-status";
   newsStatus.textContent = articles.length
-    ? `${filtered.length} actualité${filtered.length > 1 ? "s" : ""} affichée${filtered.length > 1 ? "s" : ""} sur ${articles.length}.`
-    : "Aucune actualité publiée pour le moment.";
+    ? siteI18n.language === "en"
+      ? `${filtered.length} of ${articles.length} news item${filtered.length === 1 ? "" : "s"} shown.`
+      : siteI18n.language === "wo"
+        ? `${filtered.length} xibaar ci ${articles.length} ñu wone.`
+        : `${filtered.length} actualité${filtered.length > 1 ? "s" : ""} affichée${filtered.length > 1 ? "s" : ""} sur ${articles.length}.`
+    : siteI18n.t("Aucune actualité publiée pour le moment.");
 }
 
 async function loadNews() {
   try {
     const response = await fetch("/api/news", { headers: { Accept: "application/json" } });
     const result = await response.json();
-    if (!response.ok) throw new Error(result.error || "Impossible de charger les actualités.");
+    if (!response.ok) throw new Error(siteI18n.t(result.error || "Impossible de charger les actualités."));
     articles.push(...result.articles);
     renderCategories();
     render();
   } catch (error) {
     newsStatus.hidden = false;
     newsStatus.className = "form-status is-error news-status";
-    newsStatus.textContent = error instanceof Error ? error.message : "Impossible de charger les actualités.";
+    newsStatus.textContent = error instanceof Error     ? siteI18n.t(error.message) : siteI18n.t("Impossible de charger les actualités.");
   }
 }
 
@@ -154,3 +172,7 @@ document.querySelector("#news-reset").addEventListener("click", () => {
 });
 
 loadNews();
+window.addEventListener("site-language-change", () => {
+  renderCategories();
+  render();
+});

@@ -11,7 +11,9 @@ const adminOnly = requireRole("admin");
 router.get("/", async (req, res) => {
   const includePastEvents = req.query.scope === "all";
   const [rows] = await pool.execute(
-    `SELECT id, title, description, location, starts_at AS startsAt,
+    `SELECT id, title, description, title_en AS titleEn, title_wo AS titleWo,
+            description_en AS descriptionEn, description_wo AS descriptionWo,
+            location, starts_at AS startsAt,
             ends_at AS endsAt, status
      FROM events
      WHERE status = 'published'${includePastEvents ? "" : " AND starts_at >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 DAY)"}
@@ -22,7 +24,9 @@ router.get("/", async (req, res) => {
 
 router.get("/manage", adminOnly, async (req, res) => {
   const [rows] = await pool.execute(
-    `SELECT id, title, description, location, starts_at AS startsAt,
+    `SELECT id, title, description, title_en AS titleEn, title_wo AS titleWo,
+            description_en AS descriptionEn, description_wo AS descriptionWo,
+            location, starts_at AS startsAt,
             ends_at AS endsAt, status, created_at AS createdAt
      FROM events ORDER BY starts_at DESC`
   );
@@ -33,9 +37,14 @@ router.post("/", adminOnly, async (req, res) => {
   const event = validateEvent(req.body || {});
   const [result] = await pool.execute(
     `INSERT INTO events
-      (title, description, location, starts_at, ends_at, status, created_by)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    [event.title, event.description, event.location, event.startsAt, event.endsAt, event.status, req.session.user.id]
+      (title, description, title_en, title_wo, description_en, description_wo,
+       location, starts_at, ends_at, status, created_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      event.title, event.description, event.titleEn, event.titleWo,
+      event.descriptionEn, event.descriptionWo, event.location,
+      event.startsAt, event.endsAt, event.status, req.session.user.id
+    ]
   );
   res.status(201).json({ id: result.insertId, ...event });
 });
@@ -50,9 +59,15 @@ router.patch("/:id", adminOnly, async (req, res) => {
   }
   await pool.execute(
     `UPDATE events
-     SET title = ?, description = ?, location = ?, starts_at = ?, ends_at = ?, status = ?
+     SET title = ?, description = ?, title_en = ?, title_wo = ?,
+         description_en = ?, description_wo = ?, location = ?,
+         starts_at = ?, ends_at = ?, status = ?
      WHERE id = ?`,
-    [event.title, event.description, event.location, event.startsAt, event.endsAt, event.status, id]
+    [
+      event.title, event.description, event.titleEn, event.titleWo,
+      event.descriptionEn, event.descriptionWo, event.location,
+      event.startsAt, event.endsAt, event.status, id
+    ]
   );
   res.json({ id, ...event });
 });

@@ -1,6 +1,6 @@
 "use strict";
 
-const quickActionContext = document.body.dataset.quickActionsContext || "public";
+let quickActionContext = "public";
 const quickActions = [
   {
     title: "Demande d’adhésion",
@@ -206,18 +206,20 @@ const quickActionFilterButtons = [...quickActionOverlay.querySelectorAll("[data-
 const quickActionClose = quickActionOverlay.querySelector(".quick-actions-close");
 let activeQuickFilter = "suggested";
 let previouslyFocusedElement = null;
-quickActionOverlay.querySelector('[data-quick-filter="all"]').textContent = `Tout (${quickActions.length})`;
 
 function matchesQuickFilter(action) {
+  if (action.category !== quickActionContext) return false;
   if (activeQuickFilter === "all") return true;
   if (activeQuickFilter === "suggested") return action.suggestedFor.includes(quickActionContext);
   return action.category === activeQuickFilter;
 }
 
 function renderQuickActions() {
-  const searchTerm = quickActionSearch.value.trim().toLocaleLowerCase("fr");
+  const searchTerm = quickActionSearch.value.trim().toLocaleLowerCase(siteI18n.locale);
   const visibleActions = quickActions.filter((action) => {
-    const matchesSearch = `${action.title} ${action.description}`.toLocaleLowerCase("fr").includes(searchTerm);
+    const matchesSearch = `${siteI18n.t(action.title)} ${siteI18n.t(action.description)}`
+      .toLocaleLowerCase(siteI18n.locale)
+      .includes(searchTerm);
     return matchesQuickFilter(action) && matchesSearch;
   });
 
@@ -272,12 +274,35 @@ function renderQuickActions() {
 }
 
 function setQuickActionFilter(filter) {
+  if (filter !== "suggested" && filter !== quickActionContext) return;
   activeQuickFilter = filter;
   quickActionFilterButtons.forEach((button) => {
     button.setAttribute("aria-pressed", String(button.dataset.quickFilter === filter));
   });
   renderQuickActions();
 }
+
+function updateQuickActionContext(context) {
+  if (context !== "member" && context !== "admin") return;
+  quickActionContext = context;
+  activeQuickFilter = "suggested";
+  quickActionFilterButtons.forEach((button) => {
+    const filter = button.dataset.quickFilter;
+    button.hidden = filter !== "suggested" && filter !== quickActionContext;
+    button.setAttribute("aria-pressed", String(filter === activeQuickFilter));
+  });
+  renderQuickActions();
+}
+
+quickActionFilterButtons.forEach((button) => {
+  button.hidden = button.dataset.quickFilter !== "suggested" &&
+    button.dataset.quickFilter !== quickActionContext;
+});
+
+window.addEventListener("site-authenticated", (event) => {
+  const role = event.detail && event.detail.role;
+  if (role === "member" || role === "admin") updateQuickActionContext(role);
+});
 
 function openQuickActions() {
   previouslyFocusedElement = document.activeElement;
@@ -356,3 +381,4 @@ window.addEventListener("keydown", (event) => {
 });
 
 renderQuickActions();
+window.addEventListener("site-language-change", renderQuickActions);

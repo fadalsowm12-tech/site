@@ -43,6 +43,20 @@ test("public site is served while backend implementation files are not", async (
   assert.equal(publicResponse.status, 200);
   assert.match(await publicResponse.text(), /Dahira Massalikoul Jinane/);
 
+  const localizedPages = [
+    "index.html", "a-propos.html", "activites.html", "actualites.html", "agenda.html",
+    "galerie.html", "contact.html", "adhesion.html", "connexion.html", "membre.html",
+    "admin.html", "message-envoye.html"
+  ];
+  for (const page of localizedPages) {
+    const response = await fetch(`${baseUrl}/${page}`);
+    assert.equal(response.status, 200, `${page} should be served`);
+    assert.match(await response.text(), /src="i18n\.js"/, `${page} should load language support`);
+  }
+  const i18nScriptResponse = await fetch(`${baseUrl}/i18n.js`);
+  assert.equal(i18nScriptResponse.status, 200);
+  assert.match(await i18nScriptResponse.text(), /Wolof/);
+
   const newsPageResponse = await fetch(`${baseUrl}/actualites.html`);
   assert.equal(newsPageResponse.status, 200);
   assert.match(await newsPageResponse.text(), /news\.js/);
@@ -65,6 +79,22 @@ test("public site is served while backend implementation files are not", async (
   assert.equal(manifestResponse.status, 404);
   const encodedSourceResponse = await fetch(`${baseUrl}/server%5Croutes%5Cauth.js`);
   assert.equal(encodedSourceResponse.status, 404);
+});
+
+test("public page footers link safely to the official TikTok account", async () => {
+  const publicPages = [
+    "index.html", "a-propos.html", "activites.html", "actualites.html",
+    "agenda.html", "galerie.html", "contact.html", "adhesion.html"
+  ];
+  for (const page of publicPages) {
+    const response = await fetch(`${baseUrl}/${page}`);
+    const html = await response.text();
+    assert.match(
+      html,
+      /<a class="footer-social-link" href="https:\/\/www\.tiktok\.com\/@dahiramassalikouljinane" target="_blank" rel="noopener noreferrer" aria-label="Suivre la Dahira sur TikTok">/,
+      `${page} should expose the official TikTok profile as a safe external link`
+    );
+  }
 });
 
 test("state-changing API requests reject a foreign origin", async () => {

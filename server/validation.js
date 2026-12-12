@@ -72,6 +72,10 @@ function localDateTime(value, label, required) {
 function validateEvent(input) {
   const title = text(input.title, "Le titre", 180, true);
   const description = text(input.description, "La description", 5000, false);
+  const titleEn = text(input.titleEn, "Le titre en anglais", 180, false);
+  const titleWo = text(input.titleWo, "Le titre en wolof", 180, false);
+  const descriptionEn = text(input.descriptionEn, "La description en anglais", 5000, false);
+  const descriptionWo = text(input.descriptionWo, "La description en wolof", 5000, false);
   const location = text(input.location, "Le lieu", 250, true);
   const startsAt = localDateTime(input.startsAt, "La date de début", true);
   const endsAt = localDateTime(input.endsAt, "La date de fin", false);
@@ -82,7 +86,7 @@ function validateEvent(input) {
   if (endsAt && endsAt < startsAt) {
     throw new ValidationError("La date de fin doit être postérieure à la date de début.");
   }
-  return { title, description, location, startsAt, endsAt, status };
+  return { title, description, titleEn, titleWo, descriptionEn, descriptionWo, location, startsAt, endsAt, status };
 }
 
 function validateNewsArticle(input) {
@@ -90,11 +94,22 @@ function validateNewsArticle(input) {
   const category = text(input.category, "La catégorie", 120, true);
   const excerpt = text(input.excerpt, "Le résumé", 500, true);
   const content = text(input.content, "Le contenu", 15000, true);
+  const titleEn = text(input.titleEn, "Le titre en anglais", 180, false);
+  const titleWo = text(input.titleWo, "Le titre en wolof", 180, false);
+  const categoryEn = text(input.categoryEn, "La catégorie en anglais", 120, false);
+  const categoryWo = text(input.categoryWo, "La catégorie en wolof", 120, false);
+  const excerptEn = text(input.excerptEn, "Le résumé en anglais", 500, false);
+  const excerptWo = text(input.excerptWo, "Le résumé en wolof", 500, false);
+  const contentEn = text(input.contentEn, "Le contenu en anglais", 15000, false);
+  const contentWo = text(input.contentWo, "Le contenu en wolof", 15000, false);
   const status = input.status || "draft";
   if (!["draft", "published"].includes(status)) {
     throw new ValidationError("Le statut de l’actualité est invalide.");
   }
-  return { title, category, excerpt, content, status };
+  return {
+    title, category, excerpt, content, titleEn, titleWo, categoryEn, categoryWo,
+    excerptEn, excerptWo, contentEn, contentWo, status
+  };
 }
 
 function validateContact(input) {
@@ -145,7 +160,11 @@ function validateMember(input) {
 function validateCommission(input) {
   const name = text(input.name, "Le nom de la commission", 120, true);
   const description = text(input.description, "La description", 1000, false);
-  return { name, description };
+  const nameEn = text(input.nameEn, "Le nom en anglais", 120, false);
+  const nameWo = text(input.nameWo, "Le nom en wolof", 120, false);
+  const descriptionEn = text(input.descriptionEn, "La description en anglais", 1000, false);
+  const descriptionWo = text(input.descriptionWo, "La description en wolof", 1000, false);
+  return { name, description, nameEn, nameWo, descriptionEn, descriptionWo };
 }
 
 function validateDue(input) {

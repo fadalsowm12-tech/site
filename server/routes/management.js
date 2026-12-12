@@ -44,7 +44,8 @@ router.get("/members", async (req, res) => {
   const [members] = await pool.query(
     `SELECT m.id, m.first_name AS firstName, m.last_name AS lastName,
             m.phone, m.status, m.joined_at AS joinedAt, u.email,
-            c.id AS commissionId, c.name AS commissionName
+            c.id AS commissionId, c.name AS commissionName,
+            c.name_en AS commissionNameEn, c.name_wo AS commissionNameWo
      FROM members m
      LEFT JOIN users u ON u.id = m.user_id
      LEFT JOIN commissions c ON c.id = m.commission_id
@@ -159,7 +160,10 @@ router.post("/members/:id/reinvite", async (req, res) => {
 
 router.get("/commissions", async (req, res) => {
   const [commissions] = await pool.query(
-    `SELECT c.id, c.name, c.description, c.created_at AS createdAt,
+    `SELECT c.id, c.name, c.description,
+            c.name_en AS nameEn, c.name_wo AS nameWo,
+            c.description_en AS descriptionEn, c.description_wo AS descriptionWo,
+            c.created_at AS createdAt,
             COUNT(m.id) AS memberCount
      FROM commissions c
      LEFT JOIN members m ON m.commission_id = c.id
@@ -171,8 +175,12 @@ router.get("/commissions", async (req, res) => {
 router.post("/commissions", async (req, res) => {
   const commission = validateCommission(req.body || {});
   const [result] = await pool.execute(
-    "INSERT INTO commissions (name, description) VALUES (?, ?)",
-    [commission.name, commission.description]
+    `INSERT INTO commissions (name, description, name_en, name_wo, description_en, description_wo)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+    [
+      commission.name, commission.description, commission.nameEn, commission.nameWo,
+      commission.descriptionEn, commission.descriptionWo
+    ]
   );
   res.status(201).json({ id: result.insertId, ...commission });
 });
@@ -186,8 +194,14 @@ router.patch("/commissions/:id", async (req, res) => {
     return;
   }
   await pool.execute(
-    "UPDATE commissions SET name = ?, description = ? WHERE id = ?",
-    [commission.name, commission.description, id]
+    `UPDATE commissions
+     SET name = ?, description = ?, name_en = ?, name_wo = ?,
+         description_en = ?, description_wo = ?
+     WHERE id = ?`,
+    [
+      commission.name, commission.description, commission.nameEn, commission.nameWo,
+      commission.descriptionEn, commission.descriptionWo, id
+    ]
   );
   res.json({ id, ...commission });
 });

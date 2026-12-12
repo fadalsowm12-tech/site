@@ -55,7 +55,7 @@ function jsonOptions(method, body) {
 }
 
 function xof(amount) {
-  return `${new Intl.NumberFormat("fr-FR").format(Number(amount) || 0)} XOF`;
+  return `${new Intl.NumberFormat(siteI18n.locale).format(Number(amount) || 0)} XOF`;
 }
 
 function formatDate(value, options) {
@@ -64,7 +64,7 @@ function formatDate(value, options) {
   const date = new Date(dateValue.length === 10 ? `${dateValue}T00:00:00Z` : `${dateValue}Z`);
   return Number.isNaN(date.getTime())
     ? "—"
-    : new Intl.DateTimeFormat("fr-FR", { ...options, timeZone: "Africa/Dakar" }).format(date);
+    : new Intl.DateTimeFormat(siteI18n.locale, { ...options, timeZone: "Africa/Dakar" }).format(date);
 }
 
 function cell(row, value) {
@@ -118,7 +118,7 @@ async function loadEvents() {
   const table = document.querySelector("#events-table");
   table.innerHTML = events.length ? events.map((event) => `
     <tr>
-      <td>${escapeHtml(event.title)}</td>
+      <td>${escapeHtml(siteI18n.localized(event, "title"))}</td>
       <td>${escapeHtml(formatDate(event.startsAt, { dateStyle: "medium", timeStyle: "short" }))}</td>
       <td>${escapeHtml(event.location)}</td>
       <td><span class="status-pill">${event.status === "published" ? "Publié" : "Brouillon"}</span></td>
@@ -134,8 +134,8 @@ async function loadArticles() {
   state.articles = articles;
   document.querySelector("#news-table").innerHTML = articles.length ? articles.map((article) => `
     <tr>
-      <td>${escapeHtml(article.title)}</td>
-      <td>${escapeHtml(article.category)}</td>
+      <td>${escapeHtml(siteI18n.localized(article, "title"))}</td>
+      <td>${escapeHtml(siteI18n.localized(article, "category"))}</td>
       <td><span class="status-pill">${article.status === "published" ? "Publié" : "Brouillon"}</span></td>
       <td class="row-actions">
         <button type="button" class="small-button" data-edit-news="${Number(article.id)}">Modifier</button>
@@ -149,8 +149,8 @@ async function loadCommissions() {
   state.commissions = commissions;
   document.querySelector("#commissions-table").innerHTML = commissions.length ? commissions.map((commission) => `
     <tr>
-      <td>${escapeHtml(commission.name)}</td>
-      <td>${escapeHtml(commission.description)}</td>
+      <td>${escapeHtml(siteI18n.localized(commission, "name"))}</td>
+      <td>${escapeHtml(siteI18n.localized(commission, "description"))}</td>
       <td>${escapeHtml(commission.memberCount)}</td>
       <td class="row-actions">
         <button type="button" class="small-button" data-edit-commission="${Number(commission.id)}">Modifier</button>
@@ -158,7 +158,7 @@ async function loadCommissions() {
       </td>
     </tr>`).join("") : '<tr><td colspan="4">Aucune commission enregistrée.</td></tr>';
   const options = commissions.map((commission) =>
-    `<option value="${Number(commission.id)}">${escapeHtml(commission.name)}</option>`
+    `<option value="${Number(commission.id)}">${escapeHtml(siteI18n.localized(commission, "name"))}</option>`
   ).join("");
   document.querySelector("#member-commission").innerHTML = `<option value="">Aucune</option>${options}`;
 }
@@ -171,7 +171,13 @@ async function loadMembers() {
       <td>${escapeHtml(`${member.firstName} ${member.lastName}`)}</td>
       <td>${escapeHtml(member.email || "Invitation en attente")}</td>
       <td>${escapeHtml(member.phone)}</td>
-      <td>${escapeHtml(member.commissionName || "—")}</td>
+      <td>${escapeHtml(member.commissionName
+        ? siteI18n.localized({
+          name: member.commissionName,
+          nameEn: member.commissionNameEn,
+          nameWo: member.commissionNameWo
+        }, "name")
+        : "—")}</td>
       <td><span class="status-pill">${member.status === "active" ? "Actif" : "Inactif"}</span></td>
       <td class="row-actions">
         <button type="button" class="small-button" data-edit-member="${Number(member.id)}">Modifier</button>
@@ -335,12 +341,20 @@ document.querySelector("#news-table").addEventListener("click", async (event) =>
     setFormValue(newsForm, "category", article.category);
     setFormValue(newsForm, "excerpt", article.excerpt);
     setFormValue(newsForm, "content", article.content);
+    setFormValue(newsForm, "titleEn", article.titleEn);
+    setFormValue(newsForm, "titleWo", article.titleWo);
+    setFormValue(newsForm, "categoryEn", article.categoryEn);
+    setFormValue(newsForm, "categoryWo", article.categoryWo);
+    setFormValue(newsForm, "excerptEn", article.excerptEn);
+    setFormValue(newsForm, "excerptWo", article.excerptWo);
+    setFormValue(newsForm, "contentEn", article.contentEn);
+    setFormValue(newsForm, "contentWo", article.contentWo);
     setFormValue(newsForm, "status", article.status);
     document.querySelector("#news-submit").textContent = "Enregistrer les modifications";
     document.querySelector("#news-cancel").hidden = false;
     newsForm.scrollIntoView({ behavior: "smooth", block: "start" });
   }
-  if (deleteButton && window.confirm("Supprimer définitivement cette actualité ?")) {
+  if (deleteButton && window.confirm(siteI18n.t("Supprimer définitivement cette actualité ?"))) {
     try {
       await api(`/news/${encodeURIComponent(deleteButton.dataset.deleteNews)}`, { method: "DELETE" });
       showAdminMessage("Actualité supprimée.");
@@ -360,6 +374,10 @@ document.querySelector("#events-table").addEventListener("click", async (event) 
     setFormValue(eventForm, "id", item.id);
     setFormValue(eventForm, "title", item.title);
     setFormValue(eventForm, "description", item.description);
+    setFormValue(eventForm, "titleEn", item.titleEn);
+    setFormValue(eventForm, "titleWo", item.titleWo);
+    setFormValue(eventForm, "descriptionEn", item.descriptionEn);
+    setFormValue(eventForm, "descriptionWo", item.descriptionWo);
     setFormValue(eventForm, "location", item.location);
     setFormValue(eventForm, "startsAt", toLocalInput(item.startsAt));
     setFormValue(eventForm, "endsAt", toLocalInput(item.endsAt));
@@ -368,7 +386,7 @@ document.querySelector("#events-table").addEventListener("click", async (event) 
     document.querySelector("#event-cancel").hidden = false;
     eventForm.scrollIntoView({ behavior: "smooth", block: "start" });
   }
-  if (deleteButton && window.confirm("Supprimer définitivement cet événement ?")) {
+  if (deleteButton && window.confirm(siteI18n.t("Supprimer définitivement cet événement ?"))) {
     try {
       await api(`/events/${encodeURIComponent(deleteButton.dataset.deleteEvent)}`, { method: "DELETE" });
       showAdminMessage("Événement supprimé.");
@@ -393,7 +411,7 @@ memberForm.addEventListener("submit", async (event) => {
     } else {
       const result = await api("/admin/members", jsonOptions("POST", values));
       const inviteUrl = `${window.location.origin}/connexion.html#invite=${encodeURIComponent(result.invitationToken)}`;
-      showStatus(invitationStatus, `${result.warning} ${inviteUrl}`, false);
+      showStatus(invitationStatus, `${siteI18n.t(result.warning)} ${inviteUrl}`, false);
       resetMemberForm();
     }
     await Promise.all([loadMembers(), loadDashboard()]);
@@ -446,7 +464,7 @@ document.querySelector("#members-table").addEventListener("click", async (event)
       const result = await api(`/admin/members/${encodeURIComponent(reinviteButton.dataset.reinviteMember)}/reinvite`, jsonOptions("POST", {}));
       const inviteUrl = `${window.location.origin}/connexion.html#invite=${encodeURIComponent(result.invitationToken)}`;
       const invitationStatus = document.querySelector("#invitation-status");
-      showStatus(invitationStatus, `${result.warning} ${inviteUrl}`, false);
+      showStatus(invitationStatus, `${siteI18n.t(result.warning)} ${inviteUrl}`, false);
     } catch (error) {
       showAdminMessage(error.message, true);
     }
@@ -478,11 +496,15 @@ document.querySelector("#commissions-table").addEventListener("click", async (ev
     setFormValue(commissionForm, "id", commission.id);
     setFormValue(commissionForm, "name", commission.name);
     setFormValue(commissionForm, "description", commission.description);
+    setFormValue(commissionForm, "nameEn", commission.nameEn);
+    setFormValue(commissionForm, "nameWo", commission.nameWo);
+    setFormValue(commissionForm, "descriptionEn", commission.descriptionEn);
+    setFormValue(commissionForm, "descriptionWo", commission.descriptionWo);
     document.querySelector("#commission-submit").textContent = "Enregistrer les modifications";
     document.querySelector("#commission-cancel").hidden = false;
     commissionForm.scrollIntoView({ behavior: "smooth", block: "start" });
   }
-  if (deleteButton && window.confirm("Supprimer cette commission ? Les membres conserveront leur compte mais n’auront plus d’affectation.")) {
+  if (deleteButton && window.confirm(siteI18n.t("Supprimer cette commission ? Les membres conserveront leur compte mais n’auront plus d’affectation."))) {
     try {
       await api(`/admin/commissions/${encodeURIComponent(deleteButton.dataset.deleteCommission)}`, { method: "DELETE" });
       showAdminMessage("Commission supprimée.");
@@ -570,6 +592,7 @@ async function initializeAdmin() {
       window.location.assign(user.role === "member" ? "membre.html" : "connexion.html");
       return;
     }
+    window.dispatchEvent(new CustomEvent("site-authenticated", { detail: { role: user.role } }));
     document.querySelector("#admin-email").textContent = user.email;
     await refreshAll();
     const requestedPanel = window.location.hash.slice(1);
@@ -587,3 +610,17 @@ async function initializeAdmin() {
 }
 
 initializeAdmin();
+window.addEventListener("site-language-change", async () => {
+  const forms = [eventForm, newsForm, memberForm, commissionForm, dueForm, paymentForm];
+  const savedValues = forms.map((form) => [...form.elements]
+    .filter((element) => element.name)
+    .map((element) => [element.name, element.value]));
+  try {
+    await refreshAll();
+    forms.forEach((form, index) => {
+      savedValues[index].forEach(([name, value]) => setFormValue(form, name, value));
+    });
+  } catch (error) {
+    showAdminMessage(error.message, true);
+  }
+});

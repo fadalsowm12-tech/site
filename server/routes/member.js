@@ -39,15 +39,17 @@ router.get("/summary", async (req, res) => {
       amountXof: Number(due.amountXof),
       paidXof: Number(due.paidXof),
       status: Number(due.paidXof) >= Number(due.amountXof)
-        ? "Réglée"
-        : Number(due.paidXof) > 0 ? "Partielle" : "À régler"
+        ? "paid"
+        : Number(due.paidXof) > 0 ? "partial" : "unpaid"
     }))
   });
 });
 
 router.get("/commissions", async (req, res) => {
   const [commissions] = await pool.execute(
-    `SELECT c.id, c.name, c.description
+    `SELECT c.id, c.name, c.description,
+            c.name_en AS nameEn, c.name_wo AS nameWo,
+            c.description_en AS descriptionEn, c.description_wo AS descriptionWo
      FROM members m
      JOIN commissions c ON c.id = m.commission_id
      WHERE m.user_id = ? AND m.status = 'active'

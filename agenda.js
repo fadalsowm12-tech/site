@@ -14,7 +14,7 @@ function eventDate(value) {
 }
 
 function displayDate(value) {
-  return new Intl.DateTimeFormat("fr-FR", {
+  return new Intl.DateTimeFormat(siteI18n.locale, {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -33,21 +33,21 @@ function renderEvent(event) {
   dateBox.className = "published-event-date";
   const dateText = document.createElement("strong");
   const date = eventDate(event.startsAt);
-  dateText.textContent = new Intl.DateTimeFormat("fr-FR", { day: "2-digit", timeZone: "Africa/Dakar" }).format(date);
+  dateText.textContent = new Intl.DateTimeFormat(siteI18n.locale, { day: "2-digit", timeZone: "Africa/Dakar" }).format(date);
   const monthText = document.createElement("span");
-  monthText.textContent = new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric", timeZone: "Africa/Dakar" }).format(date);
+  monthText.textContent = new Intl.DateTimeFormat(siteI18n.locale, { month: "long", year: "numeric", timeZone: "Africa/Dakar" }).format(date);
   dateBox.append(dateText, monthText);
 
   const details = document.createElement("div");
   const title = document.createElement("h2");
-  title.textContent = event.title;
+  title.textContent = siteI18n.localized(event, "title");
   const time = document.createElement("p");
   time.textContent = displayDate(event.startsAt);
   const location = document.createElement("p");
   location.className = "published-event-location";
   location.textContent = event.location;
   const description = document.createElement("p");
-  description.textContent = event.description || "";
+  description.textContent = siteI18n.localized(event, "description");
   details.append(title, time, location, description);
   article.append(dateBox, details);
   return article;
@@ -55,12 +55,12 @@ function renderEvent(event) {
 
 function renderEvents() {
   const now = Date.now();
-  const search = eventsSearch.value.trim().toLocaleLowerCase("fr");
+  const search = eventsSearch.value.trim().toLocaleLowerCase(siteI18n.locale);
   const filtered = events.filter((event) => {
     const isPast = eventDate(event.startsAt).getTime() < now;
     const matchesTime = selectedEventFilter === "all" ||
       (selectedEventFilter === "past" ? isPast : !isPast);
-    const text = `${event.title} ${event.location} ${event.description}`.toLocaleLowerCase("fr");
+    const text = `${siteI18n.localized(event, "title")} ${event.location} ${siteI18n.localized(event, "description")}`.toLocaleLowerCase(siteI18n.locale);
     return matchesTime && text.includes(search);
   }).sort((left, right) => selectedEventFilter === "past"
     ? eventDate(right.startsAt) - eventDate(left.startsAt)
@@ -69,30 +69,36 @@ function renderEvents() {
   eventsList.replaceChildren(...filtered.map(renderEvent));
   eventsEmpty.hidden = filtered.length > 0;
   if (!events.length) {
-    eventsEmptyDescription.textContent = "Les événements publiés apparaîtront ici.";
+    eventsEmptyDescription.textContent = siteI18n.t("Les événements publiés apparaîtront ici.");
   } else if (filtered.length) {
     eventsEmptyDescription.textContent = "";
   } else {
-    eventsEmptyDescription.textContent = "Aucun événement ne correspond à vos critères. Modifiez la recherche ou changez de filtre.";
+    eventsEmptyDescription.textContent = siteI18n.t("Aucun événement ne correspond à vos critères. Modifiez la recherche ou changez de filtre.");
   }
   eventsStatus.hidden = false;
   eventsStatus.className = "notice events-status";
   eventsStatus.textContent = events.length
-    ? `${filtered.length} événement${filtered.length > 1 ? "s" : ""} affiché${filtered.length > 1 ? "s" : ""} sur ${events.length}.`
-    : "Aucun événement publié pour le moment.";
+    ? siteI18n.language === "en"
+      ? `${filtered.length} of ${events.length} event${filtered.length === 1 ? "" : "s"} shown.`
+      : siteI18n.language === "wo"
+        ? `${filtered.length} xew ci ${events.length} ñu wone.`
+        : `${filtered.length} événement${filtered.length > 1 ? "s" : ""} affiché${filtered.length > 1 ? "s" : ""} sur ${events.length}.`
+    : siteI18n.t("Aucun événement publié pour le moment.");
 }
 
 async function loadEvents() {
   try {
     const response = await fetch("/api/events?scope=all", { headers: { Accept: "application/json" } });
     const result = await response.json();
-    if (!response.ok) throw new Error(result.error || "Impossible de charger l’agenda.");
+    if (!response.ok) throw new Error(siteI18n.t(result.error || "Impossible de charger l’agenda."));
     events.push(...result.events);
     renderEvents();
   } catch (error) {
     eventsStatus.hidden = false;
     eventsStatus.className = "form-status is-error events-status";
-    eventsStatus.textContent = error instanceof Error ? `${error.message} Réessayez plus tard.` : "Impossible de charger l’agenda.";
+    eventsStatus.textContent = error instanceof Error
+      ? `${siteI18n.t(error.message)} ${siteI18n.t("Réessayez plus tard.")}`
+      : siteI18n.t("Impossible de charger l’agenda.");
   }
 }
 
@@ -120,3 +126,4 @@ document.querySelector("#events-reset").addEventListener("click", () => {
 });
 
 loadEvents();
+window.addEventListener("site-language-change", renderEvents);

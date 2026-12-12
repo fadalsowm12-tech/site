@@ -8,7 +8,7 @@ if (contactForm && contactStatus) {
     event.preventDefault();
     contactStatus.hidden = false;
     contactStatus.classList.remove("is-error");
-    contactStatus.textContent = "Envoi du message…";
+    contactStatus.textContent = siteI18n.t("Envoi du message…");
 
     const values = Object.fromEntries(new FormData(contactForm).entries());
     try {
@@ -21,16 +21,16 @@ if (contactForm && contactStatus) {
       const isJson = response.headers.get("content-type")?.includes("application/json");
       const result = isJson ? await response.json() : {};
       if (!response.ok) {
-        throw new Error(result.error || `Le service de contact est indisponible (erreur ${response.status}).`);
+        throw new Error(siteI18n.t(result.error || `Le service de contact est indisponible (erreur ${response.status}).`));
       }
-      if (!isJson) throw new Error("Le service de contact a renvoyé une réponse inattendue.");
+      if (!isJson) throw new Error(siteI18n.t("Le service de contact a renvoyé une réponse inattendue."));
       contactForm.reset();
-      contactStatus.textContent = result.message;
+      contactStatus.textContent = siteI18n.t(result.message);
     } catch (error) {
       contactStatus.classList.add("is-error");
       contactStatus.textContent = error instanceof Error
-        ? `${error.message} Vérifiez votre connexion et réessayez.`
-        : "Le message n’a pas pu être envoyé. Vérifiez votre connexion et réessayez.";
+        ? `${siteI18n.t(error.message)} ${siteI18n.t("Vérifiez votre connexion et réessayez.")}`
+        : siteI18n.t("Le message n’a pas pu être envoyé. Vérifiez votre connexion et réessayez.");
     }
   });
 }

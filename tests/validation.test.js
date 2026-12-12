@@ -19,12 +19,17 @@ test("event validation accepts complete data and normalizes local datetime", () 
   const event = validateEvent({
     title: "  Rencontre  ",
     description: "Étude communautaire",
+    titleEn: "  Gathering ",
+    descriptionWo: " Njàng mi ci mbooloo ",
     location: "Touba",
     startsAt: "2026-12-10T18:30",
     endsAt: "2026-12-10T20:00",
     status: "published"
   });
   assert.equal(event.title, "Rencontre");
+  assert.equal(event.titleEn, "Gathering");
+  assert.equal(event.descriptionWo, "Njàng mi ci mbooloo");
+  assert.equal(event.titleWo, "");
   assert.equal(event.startsAt, "2026-12-10 18:30:00");
   assert.equal(event.status, "published");
 });
@@ -39,18 +44,47 @@ test("event validation rejects impossible dates and reversed ranges", () => {
   }), /date de fin/);
 });
 
+test("translated editorial fields are optional, trimmed, and length-limited", () => {
+  const event = validateEvent({
+    title: "Rencontre",
+    location: "Touba",
+    startsAt: "2026-12-10T18:30",
+    titleWo: "  Daje  "
+  });
+  assert.equal(event.titleWo, "Daje");
+  assert.equal(event.titleEn, "");
+  assert.throws(() => validateEvent({
+    title: "Rencontre",
+    location: "Touba",
+    startsAt: "2026-12-10T18:30",
+    titleEn: "x".repeat(181)
+  }), /anglais/);
+});
+
 test("news validation normalizes article content and rejects invalid publication status", () => {
   assert.deepEqual(validateNewsArticle({
     title: "  Assemblée générale ",
     category: " Vie associative ",
     excerpt: " Résumé de l’annonce ",
     content: "Détails de l’assemblée générale.",
+    titleEn: " General meeting ",
+    categoryWo: "Mbooloo",
+    excerptEn: "Meeting details",
+    contentWo: "Xibaaru daje bi",
     status: "published"
   }), {
     title: "Assemblée générale",
     category: "Vie associative",
     excerpt: "Résumé de l’annonce",
     content: "Détails de l’assemblée générale.",
+    titleEn: "General meeting",
+    titleWo: "",
+    categoryEn: "",
+    categoryWo: "Mbooloo",
+    excerptEn: "Meeting details",
+    excerptWo: "",
+    contentEn: "",
+    contentWo: "Xibaaru daje bi",
     status: "published"
   });
   assert.throws(() => validateNewsArticle({
@@ -114,7 +148,18 @@ test("membership application status only accepts review decisions", () => {
 
 test("member and commission validation normalize input", () => {
   assert.deepEqual(validateCommission({ name: "  Jeunesse ", description: "" }), {
-    name: "Jeunesse", description: ""
+    name: "Jeunesse", description: "", nameEn: "", nameWo: "", descriptionEn: "", descriptionWo: ""
+  });
+  assert.deepEqual(validateCommission({
+    name: " Jeunesse ", description: " Études ",
+    nameEn: " Youth ", descriptionWo: " Njàng "
+  }), {
+    name: "Jeunesse",
+    description: "Études",
+    nameEn: "Youth",
+    nameWo: "",
+    descriptionEn: "",
+    descriptionWo: "Njàng"
   });
   const member = validateMember({
     firstName: "Awa", lastName: "Ndiaye", email: "AWA@example.com", phone: "+221 77 000 00 00", commissionId: "2"

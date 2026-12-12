@@ -21,7 +21,7 @@ async function postJson(path, data) {
     body: JSON.stringify(data)
   });
   const result = response.status === 204 ? {} : await response.json();
-  if (!response.ok) throw new Error(result.error || "La demande n’a pas abouti.");
+  if (!response.ok) throw new Error(siteI18n.t(result.error || "La demande n’a pas abouti."));
   return result;
 }
 
@@ -38,7 +38,7 @@ if (loginForm && loginStatus) {
       const { user } = await postJson("/api/auth/login", values);
       window.location.assign(user.role === "admin" ? "admin.html" : "membre.html");
     } catch (error) {
-      showAuthStatus(loginStatus, error.message, true);
+      showAuthStatus(loginStatus, siteI18n.t(error.message), true);
     }
   });
 }
@@ -48,15 +48,15 @@ if (inviteForm && inviteStatus && inviteToken) {
     event.preventDefault();
     const values = Object.fromEntries(new FormData(inviteForm).entries());
     if (values.password !== values.confirm) {
-      showAuthStatus(inviteStatus, "Les deux mots de passe ne correspondent pas.", true);
+      showAuthStatus(inviteStatus, siteI18n.t("Les deux mots de passe ne correspondent pas."), true);
       return;
     }
     try {
       await postJson("/api/auth/accept-invite", { token: inviteToken, password: values.password });
       inviteForm.reset();
-      showAuthStatus(inviteStatus, "Compte activé. Vous pouvez maintenant vous connecter.", false);
+      showAuthStatus(inviteStatus, siteI18n.t("Compte activé. Vous pouvez maintenant vous connecter."), false);
     } catch (error) {
-      showAuthStatus(inviteStatus, error.message, true);
+      showAuthStatus(inviteStatus, siteI18n.t(error.message), true);
     }
   });
 }

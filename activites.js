@@ -15,13 +15,14 @@ function renderCommission(commission, index) {
 
   const number = document.createElement("span");
   number.className = "activity-number";
-  number.textContent = `COMMISSION ${String(index + 1).padStart(2, "0")}`;
+  number.textContent = `${siteI18n.t("COMMISSION")} ${String(index + 1).padStart(2, "0")}`;
 
   const title = document.createElement("h3");
-  title.textContent = commission.name;
+  title.textContent = siteI18n.localized(commission, "name");
 
   const description = document.createElement("p");
-  description.textContent = commission.description || "Les informations sur cette commission seront communiquées prochainement.";
+  description.textContent = siteI18n.localized(commission, "description") ||
+    siteI18n.t("Les informations sur cette commission seront communiquées prochainement.");
   article.append(number, title, description);
   return article;
 }
@@ -30,9 +31,9 @@ async function loadCommissions() {
   try {
     const response = await fetch("/api/commissions", { headers: { Accept: "application/json" } });
     const result = await response.json();
-    if (!response.ok) throw new Error(result.error || "Impossible de charger les commissions.");
+    if (!response.ok) throw new Error(siteI18n.t(result.error || "Impossible de charger les commissions."));
     if (!result.commissions.length) {
-      showCommissionMessage("Les commissions seront présentées ici dès qu’elles auront été ajoutées par l’administration.", false);
+      showCommissionMessage(siteI18n.t("Les commissions seront présentées ici dès qu’elles auront été ajoutées par l’administration."), false);
       return;
     }
     commissionStatus.hidden = true;
@@ -43,3 +44,4 @@ async function loadCommissions() {
 }
 
 loadCommissions();
+window.addEventListener("site-language-change", loadCommissions);

@@ -12,7 +12,7 @@ async function memberApi(path, options) {
 }
 
 function xof(amount) {
-  return `${new Intl.NumberFormat("fr-FR").format(amount)} XOF`;
+  return `${new Intl.NumberFormat(siteI18n.locale).format(amount)} XOF`;
 }
 
 function cell(row, value) {
@@ -27,7 +27,7 @@ function renderMemberDues(dues) {
     const row = document.createElement("tr");
     const item = document.createElement("td");
     item.colSpan = 5;
-    item.textContent = "Aucune cotisation enregistrée pour le moment.";
+    item.textContent = siteI18n.t("Aucune cotisation enregistrée pour le moment.");
     row.append(item);
     memberDues.append(row);
     return;
@@ -37,8 +37,8 @@ function renderMemberDues(dues) {
     cell(row, due.period);
     cell(row, xof(due.amountXof));
     cell(row, xof(due.paidXof));
-    cell(row, new Intl.DateTimeFormat("fr-FR", { timeZone: "Africa/Dakar" }).format(new Date(`${due.dueDate}T00:00:00Z`)));
-    cell(row, due.status);
+    cell(row, new Intl.DateTimeFormat(siteI18n.locale, { timeZone: "Africa/Dakar" }).format(new Date(`${due.dueDate}T00:00:00Z`)));
+    cell(row, siteI18n.t(due.status === "paid" ? "Réglée" : due.status === "partial" ? "Partielle" : "À régler"));
     memberDues.append(row);
   });
 }
@@ -47,10 +47,10 @@ function renderMemberEvent(event) {
   const article = document.createElement("article");
   article.className = "published-event";
   const title = document.createElement("h2");
-  title.textContent = event.title;
+  title.textContent = siteI18n.localized(event, "title");
   const description = document.createElement("p");
   const date = new Date(`${event.startsAt.replace(" ", "T")}Z`);
-  description.textContent = `${new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeStyle: "short", timeZone: "Africa/Dakar" }).format(date)} · ${event.location}`;
+  description.textContent = `${new Intl.DateTimeFormat(siteI18n.locale, { dateStyle: "long", timeStyle: "short", timeZone: "Africa/Dakar" }).format(date)} · ${event.location}`;
   article.append(title, description);
   return article;
 }
@@ -58,16 +58,17 @@ function renderMemberEvent(event) {
 function renderMemberCommissions(commissions) {
   memberCommissions.replaceChildren();
   if (!commissions.length) {
-    memberCommissions.textContent = "Aucune commission ne vous est actuellement attribuée.";
+    memberCommissions.textContent = siteI18n.t("Aucune commission ne vous est actuellement attribuée.");
     return;
   }
   commissions.forEach((commission) => {
     const article = document.createElement("article");
     article.className = "member-commission-card";
     const title = document.createElement("h3");
-    title.textContent = commission.name;
+    title.textContent = siteI18n.localized(commission, "name");
     const description = document.createElement("p");
-    description.textContent = commission.description || "Aucune description n’a été renseignée.";
+    description.textContent = siteI18n.localized(commission, "description") ||
+      siteI18n.t("Aucune description n’a été renseignée.");
     article.append(title, description);
     memberCommissions.append(article);
   });
@@ -82,6 +83,7 @@ async function loadMember() {
       window.location.assign(user.role === "admin" ? "admin.html" : "connexion.html");
       return;
     }
+    window.dispatchEvent(new CustomEvent("site-authenticated", { detail: { role: user.role } }));
     document.querySelector("#member-email").textContent = user.email;
     const [{ member, dues }, { events }, { commissions }] = await Promise.all([
       memberApi("/api/member/summary"),
@@ -90,7 +92,7 @@ async function loadMember() {
     ]);
     document.querySelector("#member-name").textContent = `${member.firstName} ${member.lastName}`;
     document.querySelector("#member-phone").textContent = member.phone || "—";
-    document.querySelector("#member-state").textContent = member.status === "active" ? "Actif" : "Inactif";
+    document.querySelector("#member-state").textContent = siteI18n.t(member.status === "active" ? "Actif" : "Inactif");
     renderMemberDues(dues);
     renderMemberCommissions(commissions);
     memberEvents.replaceChildren(...events.map(renderMemberEvent));
@@ -104,7 +106,7 @@ async function loadMember() {
     }
     memberStatus.hidden = false;
     memberStatus.classList.add("is-error");
-    memberStatus.textContent = error.message;
+    memberStatus.textContent = siteI18n.t(error.message);
   }
 }
 
@@ -115,8 +117,9 @@ document.querySelector("#logout-button").addEventListener("click", async () => {
   } catch (error) {
     memberStatus.hidden = false;
     memberStatus.classList.add("is-error");
-    memberStatus.textContent = error.message;
+    memberStatus.textContent = siteI18n.t(error.message);
   }
 });
 
 loadMember();
+window.addEventListener("site-language-change", loadMember);

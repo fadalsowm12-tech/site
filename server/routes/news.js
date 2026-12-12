@@ -10,7 +10,12 @@ const adminOnly = requireRole("admin");
 
 router.get("/", async (req, res) => {
   const [articles] = await pool.execute(
-    `SELECT id, title, category, excerpt, content, published_at AS publishedAt
+    `SELECT id, title, category, excerpt, content,
+            title_en AS titleEn, title_wo AS titleWo,
+            category_en AS categoryEn, category_wo AS categoryWo,
+            excerpt_en AS excerptEn, excerpt_wo AS excerptWo,
+            content_en AS contentEn, content_wo AS contentWo,
+            published_at AS publishedAt
      FROM news_articles
      WHERE status = 'published' AND published_at <= UTC_TIMESTAMP()
      ORDER BY published_at DESC, id DESC`
@@ -20,7 +25,12 @@ router.get("/", async (req, res) => {
 
 router.get("/manage", adminOnly, async (req, res) => {
   const [articles] = await pool.execute(
-    `SELECT id, title, category, excerpt, content, status,
+    `SELECT id, title, category, excerpt, content,
+            title_en AS titleEn, title_wo AS titleWo,
+            category_en AS categoryEn, category_wo AS categoryWo,
+            excerpt_en AS excerptEn, excerpt_wo AS excerptWo,
+            content_en AS contentEn, content_wo AS contentWo,
+            status,
             published_at AS publishedAt, created_at AS createdAt
      FROM news_articles ORDER BY created_at DESC, id DESC`
   );
@@ -32,13 +42,22 @@ router.post("/", adminOnly, async (req, res) => {
   const publishedAt = article.status === "published" ? new Date() : null;
   const [result] = await pool.execute(
     `INSERT INTO news_articles
-      (title, category, excerpt, content, status, published_at, created_by)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      (title, category, excerpt, content, title_en, title_wo, category_en, category_wo,
+       excerpt_en, excerpt_wo, content_en, content_wo, status, published_at, created_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       article.title,
       article.category,
       article.excerpt,
       article.content,
+      article.titleEn,
+      article.titleWo,
+      article.categoryEn,
+      article.categoryWo,
+      article.excerptEn,
+      article.excerptWo,
+      article.contentEn,
+      article.contentWo,
       article.status,
       publishedAt,
       req.session.user.id
@@ -57,7 +76,9 @@ router.patch("/:id", adminOnly, async (req, res) => {
   }
   await pool.execute(
     `UPDATE news_articles
-     SET title = ?, category = ?, excerpt = ?, content = ?, status = ?,
+     SET title = ?, category = ?, excerpt = ?, content = ?,
+         title_en = ?, title_wo = ?, category_en = ?, category_wo = ?,
+         excerpt_en = ?, excerpt_wo = ?, content_en = ?, content_wo = ?, status = ?,
          published_at = CASE
            WHEN ? = 'published' THEN COALESCE(published_at, UTC_TIMESTAMP())
            ELSE NULL
@@ -68,6 +89,14 @@ router.patch("/:id", adminOnly, async (req, res) => {
       article.category,
       article.excerpt,
       article.content,
+      article.titleEn,
+      article.titleWo,
+      article.categoryEn,
+      article.categoryWo,
+      article.excerptEn,
+      article.excerptWo,
+      article.contentEn,
+      article.contentWo,
       article.status,
       article.status,
       id
