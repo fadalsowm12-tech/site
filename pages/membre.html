@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#4b241a">
+  <meta name="description" content="Espace membre du Dahira Massalikoul Jinane."><title>Espace membre — Dahira Massalikoul Jinane</title>
+  <link rel="icon" href="../images/897ee588-77d5-42c0-b411-1458416c65ea.png"><link rel="stylesheet" href="../css/styles.css"><script src="../js/i18n.js" defer></script><script src="../js/script.js" defer></script><script src="../js/quick-actions.js" defer></script><script src="../js/membre.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#contenu">Aller au contenu</a>
+<header class="site-header"><div class="shell header-inner">
+  <a class="brand" href="index.html"><img src="../images/897ee588-77d5-42c0-b411-1458416c65ea.png" alt="" width="56" height="56"><span class="brand-copy"><strong>Massalikoul Jinane</strong><span>Espace membre</span></span></a>
+  <div class="account-actions"><span id="member-email"></span><a class="button button-outline" id="admin-space-link" href="admin.html">Espace administration</a><button class="button button-outline" id="logout-button" type="button">Déconnexion</button></div>
+</div></header>
+<main id="contenu" class="shell member-main">
+  <section class="member-profile-card" aria-label="Mon profil">
+    <div class="member-cover" id="member-cover">
+      <img class="member-cover-image" id="member-cover-image" alt="" hidden>
+      <div class="member-cover-shade" aria-hidden="true"></div>
+      <label class="member-cover-edit" for="member-cover-file">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l1.5-2h7L17 7h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Zm8 2.5a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z"/></svg>
+        <span>Modifier la couverture</span>
+      </label>
+      <input class="visually-hidden" id="member-cover-file" type="file" accept="image/*">
+    </div>
+    <div class="member-profile-bottom">
+      <div class="member-avatar-shell">
+        <div class="member-avatar member-avatar-large" id="member-avatar" aria-hidden="true"><span></span></div>
+        <label class="member-avatar-edit" for="member-photo-file" aria-label="Modifier la photo de profil">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l1.5-2h7L17 7h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Zm8 2.5a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z"/></svg>
+        </label>
+        <input class="visually-hidden" id="member-photo-file" type="file" accept="image/*">
+      </div>
+      <div class="member-profile-info">
+        <p class="eyebrow">Mon profil</p>
+        <h1 id="member-name">Chargement du profil…</h1>
+        <p class="member-profile-caption">Membre du Dahira Massalikoul Jinane</p>
+        <div class="member-profile-details">
+          <div class="member-profile-detail"><span>Téléphone</span><strong id="member-phone">—</strong></div>
+          <div class="member-profile-detail"><span>Statut du profil</span><strong id="member-state">—</strong></div>
+        </div>
+      </div>
+      <div class="member-profile-media-actions">
+        <div><button class="member-profile-remove" id="member-photo-remove" type="button" hidden>Supprimer la photo</button><button class="member-profile-remove" id="member-cover-remove" type="button" hidden>Supprimer la couverture</button></div>
+      </div>
+    </div>
+  </section>
+  <p class="form-status" id="member-status" role="status" hidden></p>
+  <section class="admin-panel"><div class="admin-panel-heading"><div><p class="eyebrow">Vie du Dahira</p><h2>Notifications</h2></div></div><div class="member-notifications" id="member-notifications" aria-live="polite"></div></section>
+  <section class="admin-panel"><div class="admin-panel-heading"><div><p class="eyebrow">Communauté</p><h2>Annuaire des membres</h2></div></div><div class="member-directory" id="member-directory" aria-live="polite"></div></section>
+  <section class="admin-panel"><div class="admin-panel-heading"><div><p class="eyebrow">Mon espace</p><h2>Ma commission</h2></div></div><div class="member-commissions" id="member-commissions"></div></section>
+  <section class="admin-panel"><div class="admin-panel-heading"><div><p class="eyebrow">Suivi des cotisations</p><h2>Mes cotisations</h2></div></div><div class="table-wrap"><table class="admin-table"><thead><tr><th>Période</th><th>Montant</th><th>Payé</th><th>Échéance</th><th>État</th></tr></thead><tbody id="member-dues"></tbody></table></div></section>
+  <section class="admin-panel"><div class="admin-panel-heading"><div><p class="eyebrow">Vie du Dahira</p><h2>Prochains événements</h2></div></div><div class="published-events" id="member-events"></div></section>
+</main>
+<footer class="site-footer"><div class="shell footer-bottom"><span>© <span data-year></span> Dahira Massalikoul Jinane</span><a href="index.html">Retour au site public</a></div></footer>
+</body>
+</html>

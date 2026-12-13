@@ -2,7 +2,10 @@
 
 const readline = require("node:readline");
 const bcrypt = require("bcryptjs");
-const { pool } = require("../server/db");
+const { pool, withTransaction } = require("../server/db");
+const { config, validateDatabaseConfig } = require("../server/config");
+const { validateMembershipApplication } = require("../server/validation");
+const { ADMIN_ACCOUNT_LIMIT, SUPERADMIN_ACCOUNT_LIMIT } = require("../server/admin-roles");
 
 function ask(question) {
   const terminal = readline.createInterface({ input: process.stdin, output: process.stdout });
@@ -20,7 +23,7 @@ function askPassword() {
   return new Promise((resolve, reject) => {
     readline.emitKeypressEvents(process.stdin);
     process.stdin.setRawMode(true);
-    process.stdout.write("Mot de passe administrateur (12 caractères minimum) : ");
+    process.stdout.write("Mot de passe superadmin (12 caractères minimum) : ");
     let value = "";
 
     function finish(error) {
@@ -54,25 +57,54 @@ function askPassword() {
 }
 
 async function main() {
-  const email = (process.argv[2] || await ask("E-mail administrateur : ")).toLowerCase();
+  validateDatabaseConfig(config.database, config.nodeEnv);
+  const email = (process.argv[2] || await ask("E-mail du superadmin initial : ")).toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
     throw new Error("Adresse e-mail invalide.");
   }
 
+  const profile = validateMembershipApplication({
+    firstName: await ask("Prénom : "),
+    lastName: await ask("Nom : "),
+    phone: await ask("Téléphone : ")
+  });
   const password = await askPassword();
   if (password.length < 12) throw new Error("Le mot de passe doit contenir au moins 12 caractères.");
 
   const passwordHash = await bcrypt.hash(password, 12);
-  await pool.execute(
-    "INSERT INTO users (email, password_hash, role) VALUES (?, ?, 'admin')",
-    [email, passwordHash]
-  );
-  console.log("Compte administrateur créé. Gardez ses identifiants en lieu sûr.");
+  await withTransaction(async (connection) => {
+    const [roleState] = await connection.execute(
+      "SELECT id FROM administrator_role_state WHERE id = 1 FOR UPDATE"
+    );
+    if (!roleState.length) throw new Error("La table des rôles n’est pas initialisée. Exécutez db:migrate.");
+    const [[counts]] = await connection.query(
+      `SELECT COUNT(*) AS administratorCount,
+              SUM(role = 'superadmin') AS superadminCount
+       FROM users WHERE role IN ('admin', 'superadmin')`
+    );
+    if (Number(counts.administratorCount) >= ADMIN_ACCOUNT_LIMIT) {
+      throw new Error(`La limite de ${ADMIN_ACCOUNT_LIMIT} comptes administrateur est atteinte.`);
+    }
+    if (Number(counts.superadminCount || 0) >= SUPERADMIN_ACCOUNT_LIMIT) {
+      throw new Error(`La limite de ${SUPERADMIN_ACCOUNT_LIMIT} superadmins est atteinte.`);
+    }
+    const [user] = await connection.execute(
+      "INSERT INTO users (email, password_hash, role) VALUES (?, ?, 'superadmin')",
+      [email, passwordHash]
+    );
+    await connection.execute(
+      `INSERT INTO members
+        (user_id, first_name, last_name, phone, status, joined_at)
+       VALUES (?, ?, ?, ?, 'active', UTC_DATE())`,
+      [user.insertId, profile.firstName, profile.lastName, profile.phone]
+    );
+  });
+  console.log("Compte superadmin créé avec sa fiche membre. Gardez ses identifiants en lieu sûr.");
 }
 
 main()
   .catch((error) => {
-    console.error("Échec de création du compte administrateur:", error.message);
+    console.error("Échec de création du compte superadmin:", error.message);
     process.exitCode = 1;
   })
   .finally(async () => {

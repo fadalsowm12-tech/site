@@ -1,17 +1,32 @@
 "use strict";
 
 const express = require("express");
+const { rateLimit } = require("express-rate-limit");
 const { pool } = require("../db");
 const { requireRole } = require("../middleware");
+const { MAX_MEMBER_IMAGE_BYTES, normalizeMemberImage } = require("../member-image");
 
 const router = express.Router();
+const memberImageTables = {
+  photo: "member_profile_photos",
+  cover: "member_profile_covers"
+};
 router.use(requireRole("member"));
+const photoUploadLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  handler: (req, res) => res.status(429).json({ error: "Trop de changements de photo. Réessayez dans quelques minutes." })
+});
 
 router.get("/summary", async (req, res) => {
   const [members] = await pool.execute(
-    `SELECT m.id, m.first_name AS firstName, m.last_name AS lastName,
+    `SELECT m.id, m.id AS memberId, m.first_name AS firstName, m.last_name AS lastName,
             m.phone, m.status, m.joined_at AS joinedAt,
-            c.name AS commissionName
+            c.name AS commissionName,
+            EXISTS(SELECT 1 FROM member_profile_photos WHERE member_id = m.id) AS hasPhoto,
+            EXISTS(SELECT 1 FROM member_profile_covers WHERE member_id = m.id) AS hasCover
      FROM members m
      LEFT JOIN commissions c ON c.id = m.commission_id
      WHERE m.user_id = ? LIMIT 1`,
@@ -44,6 +59,93 @@ router.get("/summary", async (req, res) => {
     }))
   });
 });
+
+router.get("/directory", async (req, res) => {
+  const [members] = await pool.execute(
+    `SELECT m.id, m.first_name AS firstName, m.last_name AS lastName,
+            EXISTS(SELECT 1 FROM member_profile_photos WHERE member_id = m.id) AS hasPhoto,
+            EXISTS(SELECT 1 FROM member_profile_covers WHERE member_id = m.id) AS hasCover
+     FROM members m
+     WHERE m.status = 'active'
+     ORDER BY m.last_name, m.first_name`
+  );
+  res.json({ members });
+});
+
+async function sendMemberImage(req, res, imageKind) {
+  const imageTable = memberImageTables[imageKind];
+  const memberId = Number(req.params.id);
+  if (!Number.isSafeInteger(memberId) || memberId < 1) {
+    res.status(400).json({ error: "Le membre est invalide." });
+    return;
+  }
+  const [images] = await pool.execute(
+    `SELECT member_images.media_type AS mediaType, member_images.image_data AS imageData
+     FROM ${imageTable} member_images
+     JOIN members ON members.id = member_images.member_id
+     WHERE member_images.member_id = ? AND members.status = 'active'
+     LIMIT 1`,
+    [memberId]
+  );
+  if (!images.length) {
+    res.status(404).json({ error: "Image de profil introuvable." });
+    return;
+  }
+  res.set({
+    "Content-Type": images[0].mediaType,
+    "Content-Length": images[0].imageData.length,
+    "Cache-Control": "private, no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Content-Security-Policy": "default-src 'none'; sandbox"
+  });
+  res.send(images[0].imageData);
+}
+
+async function saveMemberImage(req, res, imageKind) {
+  const imageTable = memberImageTables[imageKind];
+  const { mediaType, imageData } = await normalizeMemberImage(req.body);
+
+  const [members] = await pool.execute(
+    "SELECT id FROM members WHERE user_id = ? AND status = 'active' LIMIT 1",
+    [req.session.user.id]
+  );
+  if (!members.length) {
+    res.status(404).json({ error: "Profil membre introuvable. Contactez un administrateur." });
+    return;
+  }
+  await pool.execute(
+    `INSERT INTO ${imageTable} (member_id, media_type, image_data)
+     VALUES (?, ?, ?)
+     ON DUPLICATE KEY UPDATE media_type = VALUES(media_type), image_data = VALUES(image_data)`,
+    [members[0].id, mediaType, imageData]
+  );
+  res.status(204).end();
+}
+
+async function removeMemberImage(req, res, imageKind) {
+  const imageTable = memberImageTables[imageKind];
+  const [members] = await pool.execute(
+    "SELECT id FROM members WHERE user_id = ? LIMIT 1",
+    [req.session.user.id]
+  );
+  if (!members.length) {
+    res.status(404).json({ error: "Profil membre introuvable. Contactez un administrateur." });
+    return;
+  }
+  await pool.execute(`DELETE FROM ${imageTable} WHERE member_id = ?`, [members[0].id]);
+  res.status(204).end();
+}
+
+for (const imageKind of Object.keys(memberImageTables)) {
+  router.get(`/members/:id/${imageKind}`, (req, res) => sendMemberImage(req, res, imageKind));
+  router.post(
+    `/profile/${imageKind}`,
+    photoUploadLimiter,
+    express.raw({ type: "application/octet-stream", limit: MAX_MEMBER_IMAGE_BYTES }),
+    (req, res) => saveMemberImage(req, res, imageKind)
+  );
+  router.delete(`/profile/${imageKind}`, (req, res) => removeMemberImage(req, res, imageKind));
+}
 
 router.get("/commissions", async (req, res) => {
   const [commissions] = await pool.execute(

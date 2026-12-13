@@ -3,9 +3,10 @@
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const mysql = require("mysql2/promise");
-const { config } = require("../server/config");
+const { config, validateDatabaseConfig } = require("../server/config");
 
 async function main() {
+  validateDatabaseConfig(config.database, config.nodeEnv);
   if (!/^[a-zA-Z0-9_]+$/.test(config.database.name)) {
     throw new Error("DB_NAME ne peut contenir que des lettres, chiffres et underscores.");
   }

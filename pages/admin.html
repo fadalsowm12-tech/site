@@ -2,17 +2,17 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#4b241a">
-  <meta name="description" content="Administration de la Dahira Massalikoul Jinane."><title>Administration — Dahira Massalikoul Jinane</title>
-  <link rel="icon" href="images/897ee588-77d5-42c0-b411-1458416c65ea.png"><link rel="stylesheet" href="styles.css"><script src="i18n.js" defer></script><script src="script.js" defer></script><script src="quick-actions.js" defer></script><script src="admin.js" defer></script>
+  <meta name="description" content="Administration du Dahira Massalikoul Jinane."><title>Administration — Dahira Massalikoul Jinane</title>
+  <link rel="icon" href="../images/897ee588-77d5-42c0-b411-1458416c65ea.png"><link rel="stylesheet" href="../css/styles.css"><script src="../js/i18n.js" defer></script><script src="../js/script.js" defer></script><script src="../js/quick-actions.js" defer></script><script src="../js/admin.js" defer></script>
 </head>
 <body>
 <a class="skip-link" href="#admin-content">Aller au contenu</a>
 <header class="site-header"><div class="shell header-inner">
-  <a class="brand" href="index.html"><img src="images/897ee588-77d5-42c0-b411-1458416c65ea.png" alt="" width="56" height="56"><span class="brand-copy"><strong>Massalikoul Jinane</strong><span>Administration</span></span></a>
+  <a class="brand" href="index.html"><img src="../images/897ee588-77d5-42c0-b411-1458416c65ea.png" alt="" width="56" height="56"><span class="brand-copy"><strong>Massalikoul Jinane</strong><span>Administration</span></span></a>
   <div class="account-actions"><span id="admin-email"></span><button class="button button-outline" id="admin-logout" type="button">Déconnexion</button></div>
 </div></header>
 <main id="admin-content" class="shell admin-shell">
-  <div class="admin-heading"><div><p class="eyebrow">Espace sécurisé</p><h1>Tableau de bord</h1></div><a class="text-link" href="index.html">Voir le site public ↗</a></div>
+  <div class="admin-heading"><div><p class="eyebrow">Espace sécurisé</p><h1>Tableau de bord</h1></div><div class="account-actions"><a class="button button-outline" href="membre.html">Mon espace membre</a><a class="text-link" href="index.html">Voir le site public ↗</a></div></div>
   <p class="form-status" id="admin-status" role="status" hidden></p>
   <nav class="admin-tabs" aria-label="Sections d’administration">
     <button type="button" class="is-selected" data-panel-target="dashboard-panel" aria-controls="dashboard-panel" aria-pressed="true">Vue d’ensemble</button>
@@ -20,6 +20,7 @@
     <button type="button" data-panel-target="hosting-panel" aria-controls="hosting-panel" aria-pressed="false">Tirage d’accueil</button>
     <button type="button" data-panel-target="news-panel" aria-controls="news-panel" aria-pressed="false">Actualités</button>
     <button type="button" data-panel-target="members-panel" aria-controls="members-panel" aria-pressed="false">Membres</button>
+    <button type="button" data-panel-target="administrators-panel" aria-controls="administrators-panel" aria-pressed="false" id="administrators-tab" hidden>Administrateurs</button>
     <button type="button" data-panel-target="applications-panel" aria-controls="applications-panel" aria-pressed="false">Demandes d’adhésion</button>
     <button type="button" data-panel-target="commissions-panel" aria-controls="commissions-panel" aria-pressed="false">Commissions</button>
     <button type="button" data-panel-target="dues-panel" aria-controls="dues-panel" aria-pressed="false">Cotisations & paiements</button>
@@ -99,6 +100,16 @@
     </form>
     <p class="form-status" id="invitation-status" role="status" hidden></p>
     <div class="table-wrap"><table class="admin-table"><thead><tr><th>Membre</th><th>E-mail</th><th>Téléphone</th><th>Commission</th><th>Statut</th><th>Actions</th></tr></thead><tbody id="members-table"></tbody></table></div>
+  </section>
+
+  <section class="admin-panel" id="administrators-panel" data-admin-panel hidden>
+    <div class="admin-panel-heading"><div><p class="eyebrow">Accès réservés aux superadmins</p><h2>Gérer les administrateurs</h2></div></div>
+    <p class="form-intro" id="administrator-limits"></p>
+    <h3>Comptes administrateur</h3>
+    <div class="table-wrap"><table class="admin-table"><thead><tr><th>Compte</th><th>Fiche membre</th><th>Rôle</th><th>Action</th></tr></thead><tbody id="administrators-table"></tbody></table></div>
+    <h3>Promouvoir un membre actif</h3>
+    <p class="form-intro">Un administrateur est toujours un membre associé à une fiche active. Les superadmins sont inclus dans la limite de 20 administrateurs et ne peuvent pas dépasser 3.</p>
+    <div class="table-wrap"><table class="admin-table"><thead><tr><th>Membre</th><th>E-mail</th><th>Nouveau rôle</th><th>Action</th></tr></thead><tbody id="administrator-candidates-table"></tbody></table></div>
   </section>
 
   <section class="admin-panel" id="applications-panel" data-admin-panel hidden>

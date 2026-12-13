@@ -8,13 +8,20 @@ const {
   validateCommission,
   validateDue,
   validateMembershipApplicationStatus,
+  validateMembershipApplication,
   validateMember,
   validatePayment
 } = require("../validation");
 const { requireRole } = require("../middleware");
+const {
+  ADMIN_ACCOUNT_LIMIT,
+  SUPERADMIN_ACCOUNT_LIMIT,
+  roleChangeError
+} = require("../admin-roles");
 
 const router = express.Router();
 router.use(requireRole("admin"));
+const superadminOnly = requireRole("superadmin");
 
 router.get("/dashboard", async (req, res) => {
   const [[memberRows], [eventRows], [messageRows], [financeRows], [applicationRows]] = await Promise.all([
@@ -43,7 +50,7 @@ router.get("/dashboard", async (req, res) => {
 router.get("/members", async (req, res) => {
   const [members] = await pool.query(
     `SELECT m.id, m.first_name AS firstName, m.last_name AS lastName,
-            m.phone, m.status, m.joined_at AS joinedAt, u.email,
+            m.phone, m.status, m.joined_at AS joinedAt, u.email, u.role AS userRole,
             c.id AS commissionId, c.name AS commissionName,
             c.name_en AS commissionNameEn, c.name_wo AS commissionNameWo
      FROM members m
@@ -52,6 +59,152 @@ router.get("/members", async (req, res) => {
      ORDER BY m.last_name, m.first_name`
   );
   res.json({ members });
+});
+
+router.get("/administrators", superadminOnly, async (req, res) => {
+  const [[administrators], [candidates], [counts]] = await Promise.all([
+    pool.query(
+      `SELECT users.id AS userId, users.email, users.role, users.is_active AS isActive,
+              members.id AS memberId, members.first_name AS firstName,
+              members.last_name AS lastName, members.status AS memberStatus
+       FROM users
+       LEFT JOIN members ON members.user_id = users.id
+       WHERE users.role IN ('admin', 'superadmin')
+       ORDER BY users.role DESC, users.email`
+    ),
+    pool.query(
+      `SELECT users.id AS userId, members.id AS memberId, members.first_name AS firstName,
+              members.last_name AS lastName, users.email
+       FROM members
+       JOIN users ON users.id = members.user_id
+       WHERE members.status = 'active' AND users.role = 'member' AND users.is_active = TRUE
+       ORDER BY members.last_name, members.first_name`
+    ),
+    pool.query(
+      `SELECT COUNT(*) AS administratorCount,
+              SUM(role = 'superadmin') AS superadminCount
+       FROM users WHERE role IN ('admin', 'superadmin')`
+    )
+  ]);
+  res.json({
+    administrators,
+    candidates,
+    limits: {
+      administrators: ADMIN_ACCOUNT_LIMIT,
+      superadmins: SUPERADMIN_ACCOUNT_LIMIT,
+      currentAdministrators: Number(counts[0].administratorCount),
+      currentSuperadmins: Number(counts[0].superadminCount || 0)
+    }
+  });
+});
+
+router.patch("/administrators/:id", superadminOnly, async (req, res) => {
+  const userId = positiveId(req.params.id, "Le compte");
+  const targetRole = (req.body || {}).role;
+  if (!["member", "admin", "superadmin"].includes(targetRole)) {
+    res.status(400).json({ error: "Le rôle demandé est invalide." });
+    return;
+  }
+  if (Number(userId) === Number(req.session.user.id)) {
+    res.status(400).json({ error: "Vous ne pouvez pas modifier votre propre rôle." });
+    return;
+  }
+
+  const result = await withTransaction(async (connection) => {
+    const [roleState] = await connection.execute(
+      "SELECT id FROM administrator_role_state WHERE id = 1 FOR UPDATE"
+    );
+    if (!roleState.length) {
+      return { error: "Le verrou des rôles administrateur est indisponible.", status: 503 };
+    }
+    const [users] = await connection.execute(
+      "SELECT id, role, is_active AS isActive FROM users WHERE id = ? FOR UPDATE",
+      [userId]
+    );
+    if (!users.length) return { error: "Compte utilisateur introuvable.", status: 404 };
+    const currentRole = users[0].role;
+    if (!["member", "admin", "superadmin"].includes(currentRole)) {
+      return { error: "Le rôle actuel du compte est invalide.", status: 409 };
+    }
+    if (currentRole === targetRole) return { role: targetRole };
+
+    if (targetRole !== "member") {
+      if (!users[0].isActive) {
+        return { error: "Un compte désactivé ne peut pas être administrateur.", status: 400 };
+      }
+      const [members] = await connection.execute(
+        "SELECT id FROM members WHERE user_id = ? AND status = 'active' LIMIT 1 FOR UPDATE",
+        [userId]
+      );
+      if (!members.length) {
+        return { error: "Seul un membre actif disposant d’un compte peut devenir administrateur.", status: 400 };
+      }
+    } else if (currentRole !== "member") {
+      const [members] = await connection.execute(
+        "SELECT id FROM members WHERE user_id = ? LIMIT 1 FOR UPDATE",
+        [userId]
+      );
+      if (!members.length) {
+        return { error: "Associez d’abord une fiche membre à ce compte avant de le rétrograder.", status: 409 };
+      }
+    }
+
+    const [[counts]] = await connection.query(
+      `SELECT COUNT(*) AS administratorCount,
+              SUM(role = 'superadmin') AS superadminCount,
+              SUM(role = 'superadmin' AND is_active = TRUE) AS activeSuperadminCount
+       FROM users WHERE role IN ('admin', 'superadmin')`
+    );
+    const error = roleChangeError(currentRole, targetRole, {
+      adminCount: Number(counts.administratorCount),
+      superadminCount: Number(counts.superadminCount || 0),
+      activeSuperadminCount: Number(counts.activeSuperadminCount || 0),
+      currentAccountIsActive: Boolean(users[0].isActive)
+    });
+    if (error) return { error, status: 409 };
+
+    await connection.execute("UPDATE users SET role = ? WHERE id = ?", [targetRole, userId]);
+    return { role: targetRole };
+  });
+
+  if (result.error) {
+    res.status(result.status).json({ error: result.error });
+    return;
+  }
+  res.json({ userId, role: result.role });
+});
+
+router.post("/administrators/:id/member-profile", superadminOnly, async (req, res) => {
+  const userId = positiveId(req.params.id, "Le compte");
+  const profile = validateMembershipApplication(req.body || {});
+  const result = await withTransaction(async (connection) => {
+    const [users] = await connection.execute(
+      "SELECT id, role, is_active FROM users WHERE id = ? AND role IN ('admin', 'superadmin') FOR UPDATE",
+      [userId]
+    );
+    if (!users.length) return { error: "Compte administrateur introuvable.", status: 404 };
+    const [existingMembers] = await connection.execute(
+      "SELECT id FROM members WHERE user_id = ? LIMIT 1 FOR UPDATE",
+      [userId]
+    );
+    if (existingMembers.length) return { error: "Ce compte possède déjà une fiche membre.", status: 409 };
+
+    const [created] = await connection.execute(
+      `INSERT INTO members
+        (user_id, first_name, last_name, phone, status, joined_at)
+       VALUES (?, ?, ?, ?, ?, UTC_DATE())`,
+      [
+        userId, profile.firstName, profile.lastName, profile.phone,
+        users[0].is_active ? "active" : "inactive"
+      ]
+    );
+    return { memberId: created.insertId };
+  });
+  if (result.error) {
+    res.status(result.status).json({ error: result.error });
+    return;
+  }
+  res.status(201).json({ userId, memberId: result.memberId });
 });
 
 router.post("/members", async (req, res) => {
@@ -95,8 +248,33 @@ router.patch("/members/:id", async (req, res) => {
   }
 
   const result = await withTransaction(async (connection) => {
-    const [members] = await connection.execute("SELECT user_id FROM members WHERE id = ? FOR UPDATE", [id]);
+    const [roleState] = await connection.execute(
+      "SELECT id FROM administrator_role_state WHERE id = 1 FOR UPDATE"
+    );
+    if (!roleState.length) return { error: "Le verrou des rôles administrateur est indisponible.", status: 503 };
+    const [members] = await connection.execute(
+      `SELECT members.user_id, users.role AS userRole, users.is_active AS userIsActive
+       FROM members LEFT JOIN users ON users.id = members.user_id
+       WHERE members.id = ? FOR UPDATE`,
+      [id]
+    );
     if (!members.length) return false;
+    if (
+      req.session.user.role !== "superadmin"
+      && ["admin", "superadmin"].includes(members[0].userRole)
+    ) {
+      return { forbidden: true };
+    }
+    if (
+      status === "inactive"
+      && members[0].userRole === "superadmin"
+      && members[0].userIsActive
+    ) {
+      const [[counts]] = await connection.query(
+        "SELECT COUNT(*) AS activeSuperadmins FROM users WHERE role = 'superadmin' AND is_active = TRUE"
+      );
+      if (Number(counts.activeSuperadmins) <= 1) return { lastSuperadmin: true };
+    }
     if (members[0].user_id) {
       await connection.execute(
         "UPDATE users SET email = ?, is_active = ? WHERE id = ?",
@@ -114,10 +292,22 @@ router.patch("/members/:id", async (req, res) => {
         [String(members[0].user_id)]
       );
     }
-    return true;
+    return { updated: true };
   });
   if (!result) {
     res.status(404).json({ error: "Membre introuvable." });
+    return;
+  }
+  if (result.error) {
+    res.status(result.status).json({ error: result.error });
+    return;
+  }
+  if (result.forbidden) {
+    res.status(403).json({ error: "Seul un superadmin peut modifier le compte d’un administrateur." });
+    return;
+  }
+  if (result.lastSuperadmin) {
+    res.status(409).json({ error: "Il doit rester au moins un superadmin actif." });
     return;
   }
   res.json({ id, status, commissionId: member.commissionId });
@@ -131,7 +321,7 @@ router.post("/members/:id/reinvite", async (req, res) => {
     const [rows] = await connection.execute(
       `SELECT u.id AS userId
        FROM members m JOIN users u ON u.id = m.user_id
-       WHERE m.id = ? AND m.status = 'active' AND u.is_active = TRUE
+       WHERE m.id = ? AND m.status = 'active' AND u.is_active = TRUE AND u.role = 'member'
        FOR UPDATE`,
       [id]
     );

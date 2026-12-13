@@ -1,0 +1,10 @@
+ALTER TABLE users
+  MODIFY COLUMN role ENUM('superadmin', 'admin', 'member') NOT NULL;
+
+CREATE TABLE IF NOT EXISTS administrator_role_state (
+  id TINYINT UNSIGNED NOT NULL,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT IGNORE INTO administrator_role_state (id) VALUES (1);

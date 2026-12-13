@@ -11,7 +11,7 @@ const quickActions = [
     suggestedFor: ["public"]
   },
   {
-    title: "Contacter la Dahira",
+    title: "Contacter le Dahira",
     description: "Poser une question ou demander des informations pour rejoindre la communauté.",
     category: "public",
     icon: "✉",
@@ -20,7 +20,7 @@ const quickActions = [
   },
   {
     title: "Activités & commissions",
-    description: "Découvrir les activités et les commissions de la Dahira.",
+    description: "Découvrir les activités et les commissions du Dahira.",
     category: "public",
     icon: "✦",
     href: "activites.html#commissions",
@@ -28,7 +28,7 @@ const quickActions = [
   },
   {
     title: "Actualités",
-    description: "Lire les nouvelles publiées par la Dahira.",
+    description: "Lire les nouvelles publiées par le Dahira.",
     category: "public",
     icon: "▤",
     href: "actualites.html",
@@ -44,7 +44,7 @@ const quickActions = [
   },
   {
     title: "Galerie & souvenirs",
-    description: "Retrouver les photos des événements et de la vie de la Dahira.",
+    description: "Retrouver les photos des événements et de la vie du Dahira.",
     category: "public",
     icon: "▧",
     href: "galerie.html",
@@ -92,7 +92,7 @@ const quickActions = [
   },
   {
     title: "Tableau de bord",
-    description: "Voir les indicateurs et l’activité de la Dahira.",
+    description: "Voir les indicateurs et l’activité du Dahira.",
     category: "admin",
     icon: "▦",
     href: "admin.html#dashboard-panel",
@@ -208,9 +208,14 @@ let activeQuickFilter = "suggested";
 let previouslyFocusedElement = null;
 
 function matchesQuickFilter(action) {
-  if (action.category !== quickActionContext) return false;
+  const allowedCategories = quickActionContext === "admin-member"
+    ? ["admin", "member"]
+    : [quickActionContext];
+  if (!allowedCategories.includes(action.category)) return false;
   if (activeQuickFilter === "all") return true;
-  if (activeQuickFilter === "suggested") return action.suggestedFor.includes(quickActionContext);
+  if (activeQuickFilter === "suggested") {
+    return action.suggestedFor.some((category) => allowedCategories.includes(category));
+  }
   return action.category === activeQuickFilter;
 }
 
@@ -274,7 +279,8 @@ function renderQuickActions() {
 }
 
 function setQuickActionFilter(filter) {
-  if (filter !== "suggested" && filter !== quickActionContext) return;
+  const availableFilters = quickActionContext === "admin-member" ? ["admin", "member"] : [quickActionContext];
+  if (filter !== "suggested" && !availableFilters.includes(filter)) return;
   activeQuickFilter = filter;
   quickActionFilterButtons.forEach((button) => {
     button.setAttribute("aria-pressed", String(button.dataset.quickFilter === filter));
@@ -283,12 +289,15 @@ function setQuickActionFilter(filter) {
 }
 
 function updateQuickActionContext(context) {
-  if (context !== "member" && context !== "admin") return;
-  quickActionContext = context;
+  if (context !== "member" && context !== "admin" && context !== "superadmin") return;
+  quickActionContext = context === "member" ? "member" : "admin-member";
   activeQuickFilter = "suggested";
   quickActionFilterButtons.forEach((button) => {
     const filter = button.dataset.quickFilter;
-    button.hidden = filter !== "suggested" && filter !== quickActionContext;
+    const available = quickActionContext === "admin-member"
+      ? ["suggested", "admin", "member"]
+      : ["suggested", "member"];
+    button.hidden = !available.includes(filter);
     button.setAttribute("aria-pressed", String(filter === activeQuickFilter));
   });
   renderQuickActions();
@@ -301,7 +310,7 @@ quickActionFilterButtons.forEach((button) => {
 
 window.addEventListener("site-authenticated", (event) => {
   const role = event.detail && event.detail.role;
-  if (role === "member" || role === "admin") updateQuickActionContext(role);
+  if (role === "member" || role === "admin" || role === "superadmin") updateQuickActionContext(role);
 });
 
 function openQuickActions() {

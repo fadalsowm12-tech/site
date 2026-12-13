@@ -23,7 +23,7 @@ router.post("/", contactLimiter, async (req, res) => {
   );
 
   if (req.is("application/json")) {
-    res.status(201).json({ message: "Votre message a bien été transmis à la dahira." });
+    res.status(201).json({ message: "Votre message a bien été transmis au Dahira." });
     return;
   }
   res.redirect(303, "/message-envoye.html");

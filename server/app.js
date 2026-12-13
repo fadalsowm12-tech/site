@@ -15,11 +15,13 @@ const { router: commissionRoutes } = require("./routes/commissions");
 const { router: managementRoutes } = require("./routes/management");
 const { router: memberRoutes } = require("./routes/member");
 const { router: membershipApplicationRoutes } = require("./routes/membership-applications");
+const { MemberImageError } = require("./member-image");
 const { ValidationError } = require("./validation");
 
 function createApp() {
   const app = express();
   const publicDirectory = path.join(__dirname, "..");
+  const pagesDirectory = path.join(publicDirectory, "pages");
 
   app.disable("x-powered-by");
   app.set("trust proxy", config.trustProxy);
@@ -77,6 +79,7 @@ function createApp() {
     }
     next();
   });
+  app.use(express.static(pagesDirectory, { index: "index.html", dotfiles: "ignore" }));
   app.use(express.static(publicDirectory, { index: "index.html", dotfiles: "ignore" }));
   app.use((req, res) => res.status(404).send("Page introuvable."));
 
@@ -89,12 +92,20 @@ function createApp() {
       res.status(400).json({ error: error.message });
       return;
     }
+    if (error instanceof MemberImageError) {
+      res.status(error.status).json({ error: error.message });
+      return;
+    }
     if (error && error.type === "entity.parse.failed") {
       res.status(400).json({ error: "Le corps de la requête JSON est invalide." });
       return;
     }
     if (error && error.type === "entity.too.large") {
-      res.status(413).json({ error: "La requête dépasse la taille autorisée." });
+      res.status(413).json({
+        error: ["/api/member/profile/photo", "/api/member/profile/cover"].includes(req.path)
+          ? "La photo ne doit pas dépasser 5 Mo."
+          : "La requête dépasse la taille autorisée."
+      });
       return;
     }
     if (error && error.code === "ER_DUP_ENTRY") {

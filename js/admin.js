@@ -12,7 +12,8 @@ const hostDrawForm = document.querySelector("#host-draw-form");
 
 const state = {
   members: [], commissions: [], dues: [], events: [], articles: [], applications: [],
-  hostDrawPreview: null
+  administrators: [], administratorCandidates: [], administratorLimits: null,
+  currentUserId: null, isSuperadmin: false, hostDrawPreview: null
 };
 
 function escapeHtml(value) {
@@ -297,7 +298,7 @@ async function loadMembers() {
   state.members = members;
   document.querySelector("#members-table").innerHTML = members.length ? members.map((member) => `
     <tr>
-      <td>${escapeHtml(`${member.firstName} ${member.lastName}`)}</td>
+      <td>${escapeHtml(`${member.firstName} ${member.lastName}`)}${member.userRole === "admin" || member.userRole === "superadmin" ? " · Administrateur" : ""}</td>
       <td>${escapeHtml(member.email || "Invitation en attente")}</td>
       <td>${escapeHtml(member.phone)}</td>
       <td>${escapeHtml(member.commissionName
@@ -309,9 +310,14 @@ async function loadMembers() {
         : "—")}</td>
       <td><span class="status-pill">${member.status === "active" ? "Actif" : "Inactif"}</span></td>
       <td class="row-actions">
-        <button type="button" class="small-button" data-edit-member="${Number(member.id)}">Modifier</button>
-        <button type="button" class="small-button" data-toggle-member="${Number(member.id)}" data-next-status="${member.status === "active" ? "inactive" : "active"}">${member.status === "active" ? "Désactiver" : "Réactiver"}</button>
-        ${member.email ? `<button type="button" class="small-button" data-reinvite-member="${Number(member.id)}">Nouvelle invitation</button>` : ""}
+        ${member.userRole === "admin" || member.userRole === "superadmin"
+          ? state.isSuperadmin
+            ? `<button type="button" class="small-button" data-edit-member="${Number(member.id)}">Modifier</button>
+               <button type="button" class="small-button" data-toggle-member="${Number(member.id)}" data-next-status="${member.status === "active" ? "inactive" : "active"}">${member.status === "active" ? "Désactiver" : "Réactiver"}</button>`
+            : '<span>Gestion réservée au superadmin</span>'
+          : `<button type="button" class="small-button" data-edit-member="${Number(member.id)}">Modifier</button>
+             <button type="button" class="small-button" data-toggle-member="${Number(member.id)}" data-next-status="${member.status === "active" ? "inactive" : "active"}">${member.status === "active" ? "Désactiver" : "Réactiver"}</button>
+             ${member.email ? `<button type="button" class="small-button" data-reinvite-member="${Number(member.id)}">Nouvelle invitation</button>` : ""}`}
       </td>
     </tr>`).join("") : '<tr><td colspan="6">Aucun membre enregistré.</td></tr>';
 
@@ -319,6 +325,59 @@ async function loadMembers() {
     `<option value="${Number(member.id)}">${escapeHtml(`${member.firstName} ${member.lastName}`)}</option>`
   ).join("");
   document.querySelector("#due-member").innerHTML = `<option value="">Sélectionner un membre</option>${activeOptions}`;
+}
+
+async function loadAdministrators() {
+  const data = await api("/admin/administrators");
+  state.administrators = data.administrators;
+  state.administratorCandidates = data.candidates;
+  state.administratorLimits = data.limits;
+  document.querySelector("#administrator-limits").textContent =
+    `Administrateurs : ${data.limits.currentAdministrators} / ${data.limits.administrators} · Superadmins : ${data.limits.currentSuperadmins} / ${data.limits.superadmins}`;
+
+  const roleOptions = (selectedRole) => [
+    ["member", "Membre"],
+    ["admin", "Administrateur"],
+    ["superadmin", "Superadmin"]
+  ].map(([value, label]) => {
+    const superadminLimitReached = value === "superadmin"
+      && selectedRole !== "superadmin"
+      && data.limits.currentSuperadmins >= data.limits.superadmins;
+    return `<option value="${value}"${selectedRole === value ? " selected" : ""}${superadminLimitReached ? " disabled" : ""}>${label}</option>`;
+  }
+  ).join("");
+
+  document.querySelector("#administrators-table").innerHTML = data.administrators.length
+    ? data.administrators.map((administrator) => `
+      <tr>
+        <td>${escapeHtml(administrator.email)}${administrator.isActive ? "" : " · Compte désactivé"}</td>
+        <td>${administrator.memberId
+          ? escapeHtml(`${administrator.firstName} ${administrator.lastName} · ${administrator.memberStatus}`)
+          : `<div class="admin-form-grid">
+              <label>Prénom<input maxlength="100" data-admin-profile-first="${Number(administrator.userId)}" aria-label="Prénom pour ${escapeHtml(administrator.email)}"></label>
+              <label>Nom<input maxlength="100" data-admin-profile-last="${Number(administrator.userId)}" aria-label="Nom pour ${escapeHtml(administrator.email)}"></label>
+              <label>Téléphone<input maxlength="40" data-admin-profile-phone="${Number(administrator.userId)}" aria-label="Téléphone pour ${escapeHtml(administrator.email)}"></label>
+              <button type="button" class="small-button" data-link-admin-profile="${Number(administrator.userId)}">Associer une fiche membre</button>
+            </div>`}</td>
+        <td><select data-administrator-role="${Number(administrator.userId)}" aria-label="Rôle de ${escapeHtml(administrator.email)}"${Number(administrator.userId) === Number(state.currentUserId) ? " disabled" : ""}>
+          ${roleOptions(administrator.role)}
+        </select></td>
+        <td><button type="button" class="small-button" data-save-administrator-role="${Number(administrator.userId)}"${Number(administrator.userId) === Number(state.currentUserId) ? " disabled" : ""}>Enregistrer</button></td>
+      </tr>`).join("")
+    : '<tr><td colspan="4">Aucun compte administrateur.</td></tr>';
+
+  document.querySelector("#administrator-candidates-table").innerHTML = data.candidates.length
+    ? data.candidates.map((candidate) => `
+      <tr>
+        <td>${escapeHtml(`${candidate.firstName} ${candidate.lastName}`)}</td>
+        <td>${escapeHtml(candidate.email)}</td>
+        <td><select data-candidate-role="${Number(candidate.userId)}" aria-label="Rôle à attribuer à ${escapeHtml(`${candidate.firstName} ${candidate.lastName}`)}">
+          <option value="admin"${data.limits.currentAdministrators >= data.limits.administrators ? " disabled" : ""}>Administrateur</option>
+          <option value="superadmin"${data.limits.currentSuperadmins >= data.limits.superadmins || data.limits.currentAdministrators >= data.limits.administrators ? " disabled" : ""}>Superadmin</option>
+        </select></td>
+        <td><button type="button" class="small-button" data-promote-member="${Number(candidate.userId)}"${data.limits.currentAdministrators >= data.limits.administrators ? " disabled" : ""}>Promouvoir</button></td>
+      </tr>`).join("")
+    : '<tr><td colspan="4">Aucun membre actif éligible.</td></tr>';
 }
 
 async function loadDues() {
@@ -404,6 +463,9 @@ function switchPanel(button) {
   });
   if (button.dataset.panelTarget === "messages-panel") loadMessages().catch((error) => showAdminMessage(error.message, true));
   if (button.dataset.panelTarget === "applications-panel") loadMembershipApplications().catch((error) => showAdminMessage(error.message, true));
+  if (button.dataset.panelTarget === "administrators-panel" && state.isSuperadmin) {
+    loadAdministrators().catch((error) => showAdminMessage(error.message, true));
+  }
 }
 
 function resetEventForm() {
@@ -620,6 +682,53 @@ commissionForm.addEventListener("submit", async (event) => {
   }
 });
 
+document.querySelector("#administrators-table").addEventListener("click", async (event) => {
+  const roleButton = event.target.closest("[data-save-administrator-role]");
+  const profileButton = event.target.closest("[data-link-admin-profile]");
+  if (roleButton) {
+    const userId = roleButton.dataset.saveAdministratorRole;
+    const role = document.querySelector(`[data-administrator-role="${userId}"]`).value;
+    if (role === "member" && !window.confirm(siteI18n.t("Retirer les privilèges administrateur de ce compte ?"))) return;
+    try {
+      await api(`/admin/administrators/${encodeURIComponent(userId)}`, jsonOptions("PATCH", { role }));
+      showAdminMessage("Rôle mis à jour.");
+      await loadAdministrators();
+    } catch (error) {
+      showAdminMessage(error.message, true);
+    }
+  }
+  if (profileButton) {
+    const userId = profileButton.dataset.linkAdminProfile;
+    const value = (field) =>
+      document.querySelector(`[data-admin-profile-${field}="${userId}"]`).value;
+    try {
+      await api(`/admin/administrators/${encodeURIComponent(userId)}/member-profile`, jsonOptions("POST", {
+        firstName: value("first"),
+        lastName: value("last"),
+        phone: value("phone")
+      }));
+      showAdminMessage("Fiche membre associée au compte administrateur.");
+      await Promise.all([loadAdministrators(), loadMembers()]);
+    } catch (error) {
+      showAdminMessage(error.message, true);
+    }
+  }
+});
+
+document.querySelector("#administrator-candidates-table").addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-promote-member]");
+  if (!button) return;
+  const userId = button.dataset.promoteMember;
+  const role = document.querySelector(`[data-candidate-role="${userId}"]`).value;
+  try {
+    await api(`/admin/administrators/${encodeURIComponent(userId)}`, jsonOptions("PATCH", { role }));
+    showAdminMessage(role === "superadmin" ? "Superadmin nommé." : "Administrateur nommé.");
+    await Promise.all([loadAdministrators(), loadMembers()]);
+  } catch (error) {
+    showAdminMessage(error.message, true);
+  }
+});
+
 document.querySelector("#commission-cancel").addEventListener("click", resetCommissionForm);
 document.querySelector("#commissions-table").addEventListener("click", async (event) => {
   const editButton = event.target.closest("[data-edit-commission]");
@@ -722,10 +831,13 @@ document.querySelector("#admin-logout").addEventListener("click", async () => {
 async function initializeAdmin() {
   try {
     const { user } = await api("/auth/me");
-    if (user.role !== "admin") {
+    if (user.role !== "admin" && user.role !== "superadmin") {
       window.location.assign(user.role === "member" ? "membre.html" : "connexion.html");
       return;
     }
+    state.currentUserId = Number(user.id);
+    state.isSuperadmin = user.role === "superadmin";
+    document.querySelector("#administrators-tab").hidden = !state.isSuperadmin;
     window.dispatchEvent(new CustomEvent("site-authenticated", { detail: { role: user.role } }));
     document.querySelector("#admin-email").textContent = user.email;
     await refreshAll();

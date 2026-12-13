@@ -2,6 +2,7 @@
 
 const { config } = require("./config");
 const { pool } = require("./db");
+const { roleHasAccess } = require("./admin-roles");
 
 function sameOrigin(req, res, next) {
   if (["GET", "HEAD", "OPTIONS"].includes(req.method)) {
@@ -60,7 +61,7 @@ function requireRole(role) {
   return async (req, res, next) => {
     const user = await loadActiveSessionUser(req, res);
     if (!user) return;
-    if (user.role !== role) {
+    if (!roleHasAccess(user.role, role)) {
       res.status(403).json({ error: "Vous n’avez pas l’autorisation d’effectuer cette action." });
       return;
     }
